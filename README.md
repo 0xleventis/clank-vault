@@ -1,0 +1,47 @@
+# Clank Vault
+
+A locker and vester for Clanker v5 tokens on Base that **keeps paying holder dividends to the people who lock**.
+
+Clanker v5 tokens send part of every trade's tax to holders. Usually, tokens in a locker earn dividends nobody can
+claim, because the locker contract is the holder. In `ClankVault`, the vault is the holder and passes its
+dividends on: it pulls its own dividends from the token's TaxDividend contract and credits them pro-rata to each
+lock's remaining tokens. Lock owners claim them in ETH at any time.
+
+## Contracts
+
+| Contract | What it does |
+| --- | --- |
+| `src/ClankVault.sol` | Ownerless, immutable. `lock(token, amount, owner, end, vesting)`, `claim`, `claimMany`, `release`, `extend`, `transferLock`. Cliff locks or linear vests, minimum 1 day. |
+| `src/ClankLauncher.sol` | Launches a Clanker v5 token (ETH pair) with a first buy, and can lock or vest `bps` of the bought tokens in the vault for 30–90 days. Platform cut: an immutable integrator share (≤ 20%). |
+
+### Accounting
+
+- Per token, MasterChef-style `accPerShare` over `totalShares` (the tokens still locked).
+- The credited amount is the growth of `dividend.withdrawnDividends(vault)`. It only grows when dividends are
+  actually paid to the vault, so nothing is credited before the money arrives, and one token's dividends never pay
+  another token's lockers.
+- Only the holder can call `withdrawDividendsFor` (Clanker reverts `Unauthorized` for anyone else; checked on a fork).
+- If Clanker's admin redirects the vault's dividends (`receiverOf`), nothing is credited. Locked tokens are never
+  affected.
+- Payouts are capped at the vault's balance, so per-lock rounding (≤ 1 wei) can't block a claim.
+
+## Tests
+
+```sh
+forge test --mc ClankVaultTest                                              # unit + fuzz (mocks)
+BASE_RPC_URL=https://mainnet.base.org forge test --mc ClankVaultForkTest -vv # live Clanker v5 on a Base fork
+```
+
+## Deploy
+
+```sh
+INTEGRATOR_RECIPIENT=0x... INTEGRATOR_SHARE=10000000 \
+  forge script script/Deploy.s.sol --rpc-url base --account <keystore> --broadcast --verify
+```
+
+Then set `VAULT_BY_CHAIN` / `LAUNCHER_BY_CHAIN` in `frontend/src/contracts.ts` and push. Until then, the site runs
+in preview mode with transactions disabled.
+
+## Frontend
+
+`frontend/`: Vite + React + wagmi. `npm run abis` regenerates `src/abis.ts` from `out/` after `forge build`.
