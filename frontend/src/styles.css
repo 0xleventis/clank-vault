@@ -1290,3 +1290,74 @@ details.adv > div {
   gap: 12px;
   flex-wrap: wrap;
 }
+
+/* ---------------------------------------------------------------- image upload */
+.drop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--line-2);
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.drop:hover,
+.drop.drag {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.drop.has {
+  border-style: solid;
+  border-color: var(--line);
+}
+.drop[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.75;
+}
+.drop img,
+.drop-icon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.drop-icon {
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.drop-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-right: auto;
+}
+.drop-text b {
+  font-size: 14.5px;
+}
+.drop-text span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.linkish {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.linkish:hover {
+  text-decoration: underline;
+}
+.err-text {
+  color: var(--bad);
+  font-size: 13px;
+}

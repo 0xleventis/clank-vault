@@ -1,0 +1,13 @@
+{
+  "name": "clank-vault",
+  "private": true,
+  "type": "module",
+  "description": "Serverless functions for the Clank Vault site (the frontend lives in frontend/).",
+  "dependencies": {
+    "@vercel/blob": "2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "typescript": "5.9.3"
+  }
+}

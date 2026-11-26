@@ -24,6 +24,7 @@ import { TxStatus, WalletGate, useTx } from "../lib/tx";
 import { eth, pct } from "../lib/format";
 import { Avatar } from "./Avatar";
 import { FeedCard } from "./FeedCard";
+import { ImagePicker } from "./ImagePicker";
 import { NotLiveBanner } from "./NotDeployed";
 
 const DEFAULTS: LaunchForm = {
@@ -195,10 +196,7 @@ export function Launch() {
               </label>
             </div>
           </div>
-          <label className="field">
-            <span className="flabel">Image link</span>
-            <input className="input" value={form.image} onChange={(e) => set("image", e.target.value)} placeholder="https://… or ipfs://…" />
-          </label>
+          <ImagePicker value={form.image} onChange={(url) => set("image", url)} />
           <label className="field">
             <span className="flabel">Description</span>
             <textarea className="input" rows={3} maxLength={500} value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="What's the coin about?" />
