@@ -5,6 +5,7 @@ import { compactTokens, eth, shortAddress } from "../lib/format";
 import { FEED_SIZE, ago, earned, progress, timeLeft, useFeedLocks, type LockView } from "../lib/locks";
 import { Avatar } from "./Avatar";
 import { FeedCard, type FeedCardProps } from "./FeedCard";
+import { TokenAddress } from "./TokenAddress";
 
 type Sort = "new" | "earned" | "ready" | "soon";
 const SORTS: { key: Sort; label: string }[] = [
@@ -89,6 +90,8 @@ export function Home() {
           </a>
         </div>
       </div>
+
+      <TokenAddress />
 
       <div className="statline">
         {DEPLOYED ? (
