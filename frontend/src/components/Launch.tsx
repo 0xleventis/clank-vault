@@ -23,6 +23,7 @@ import { safeImage, dateText } from "../lib/locks";
 import { TxStatus, WalletGate, useTx } from "../lib/tx";
 import { eth, pct } from "../lib/format";
 import { Avatar } from "./Avatar";
+import { FeedCard } from "./FeedCard";
 import { NotLiveBanner } from "./NotDeployed";
 
 const DEFAULTS: LaunchForm = {
@@ -42,8 +43,8 @@ const DEFAULTS: LaunchForm = {
   lockDays: 60,
 };
 
-const rangeStyle = (v: number, min: number, max: number) =>
-  ({ "--p": `${((v - min) / (max - min)) * 100}%` }) as React.CSSProperties;
+const BUY_PRESETS = ["0.05", "0.1", "0.25", "0.5", "1"];
+const DAY_PRESETS = [30, 45, 60, 90];
 
 export function Launch() {
   const { address } = useAccount();
@@ -84,7 +85,7 @@ export function Launch() {
   const unlockAt = Math.floor(Date.now() / 1000) + form.lockDays * 86_400;
 
   const errors: string[] = [];
-  if (!form.name.trim()) errors.push("Give your token a name.");
+  if (!form.name.trim()) errors.push("Give your coin a name.");
   if (new TextEncoder().encode(form.name.trim()).length > 64) errors.push("Name is too long (64 bytes max).");
   if (!SYMBOL_RE.test(form.symbol.trim())) errors.push("Ticker: 1–12 letters or digits.");
   if (form.image.trim() && !safeImage(form.image)) errors.push("Image must be an https:// or ipfs:// link.");
@@ -160,219 +161,224 @@ export function Launch() {
     }
   }
 
+  const sym = form.symbol || "TICKER";
+
   return (
     <div className="page">
       {!LAUNCHER && <NotLiveBanner />}
-      <div className="eyebrow">Launch on Clanker v5</div>
-      <h2 style={{ fontSize: "clamp(40px, 6vw, 64px)" }}>
-        Launch with <em className="gold">conviction.</em>
-      </h2>
-      <p className="muted" style={{ maxWidth: 620, fontSize: 17 }}>
-        One transaction launches your token on Clanker v5, makes your first buy, and can lock or vest part of it for
-        1–3 months. Locked tokens keep earning holder dividends, and you claim them from your vault.
-      </p>
+      <div className="page-h">
+        <h1>Launch a coin</h1>
+        <p>
+          Deploys on Clanker v5 with your first buy in the same transaction. Lock some of it for 1–3 months and it
+          keeps earning holder dividends.
+        </p>
+      </div>
 
-      <div className="two-col mt">
-        <div className="card form">
-          <div className="row">
-            <Avatar image={form.image} symbol={form.symbol || "?"} size={64} />
-            <div style={{ minWidth: 0 }}>
-              <div className="range-value ellipsis">${form.symbol || "TICKER"}</div>
-              <div className="muted ellipsis">{form.name || "Token name"}</div>
+      <div className="two-col">
+        <div className="panel">
+          <div className="f-head">
+            <Avatar image={form.image} symbol={sym} size={76} />
+            <div className="f2">
+              <label className="field">
+                <span className="flabel">Name</span>
+                <input className="input" value={form.name} maxLength={64} onChange={(e) => set("name", e.target.value)} placeholder="Golden Hour" />
+              </label>
+              <label className="field">
+                <span className="flabel">Ticker</span>
+                <input
+                  className="input"
+                  value={form.symbol}
+                  maxLength={12}
+                  onChange={(e) => set("symbol", e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase())}
+                  placeholder="GOLD"
+                />
+              </label>
             </div>
           </div>
-
-          <div className="field-row">
-            <label className="field">
-              <span className="label">Name</span>
-              <input className="input" value={form.name} maxLength={64} onChange={(e) => set("name", e.target.value)} placeholder="Golden Hour" />
-            </label>
-            <label className="field">
-              <span className="label">Ticker</span>
-              <input
-                className="input"
-                value={form.symbol}
-                maxLength={12}
-                onChange={(e) => set("symbol", e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase())}
-                placeholder="GOLD"
-              />
-            </label>
-          </div>
           <label className="field">
-            <span className="label">Image link · optional</span>
+            <span className="flabel">Image link</span>
             <input className="input" value={form.image} onChange={(e) => set("image", e.target.value)} placeholder="https://… or ipfs://…" />
           </label>
           <label className="field">
-            <span className="label">Description · optional</span>
-            <textarea className="input" rows={3} maxLength={500} value={form.description} onChange={(e) => set("description", e.target.value)} />
-          </label>
-          <label className="field">
-            <span className="label">Website · optional</span>
-            <input className="input" value={form.website} onChange={(e) => set("website", e.target.value)} placeholder="https://" />
+            <span className="flabel">Description</span>
+            <textarea className="input" rows={3} maxLength={500} value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="What's the coin about?" />
           </label>
 
-          <div className="divider" />
-
           <div className="field">
-            <div className="spread">
-              <span className="label">Trade tax (buy / sell)</span>
-              <span className="range-value">{form.buyTaxPct}%</span>
-            </div>
-            <input
-              type="range"
-              min={minTax}
-              max={maxTax}
-              step={0.5}
-              value={form.buyTaxPct}
-              style={rangeStyle(form.buyTaxPct, minTax, maxTax)}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                setForm((f) => ({ ...f, buyTaxPct: v, sellTaxPct: v }));
-              }}
-            />
-            <span className="hint">Taken on every buy and sell. It pays holders, you, and Clanker.</span>
-          </div>
-
-          <div className="field">
-            <div className="spread">
-              <span className="label">Share of tax paid to holders</span>
-              <span className="range-value">{form.holderSharePct}%</span>
-            </div>
-            <input
-              type="range"
-              min={10}
-              max={100 - Math.ceil(integratorPct)}
-              step={5}
-              value={form.holderSharePct}
-              style={rangeStyle(form.holderSharePct, 10, 100 - Math.ceil(integratorPct))}
-              onChange={(e) => set("holderSharePct", Number(e.target.value))}
-            />
-            <span className="hint">Locked supply earns from this share. The rest goes to you as creator fees.</span>
-          </div>
-
-          <div className="field">
-            <span className="label">Minimum holding to earn dividends</span>
-            <div className="seg wide">
-              {MIN_HOLDINGS.map((m) => (
-                <button key={m.tokens} type="button" className={form.minHolding === m.tokens ? "on" : ""} onClick={() => set("minHolding", m.tokens)}>
-                  {m.label}
-                </button>
-              ))}
-            </div>
-            <span className="hint">The vault pools every lock into one holding, so small locks clear this minimum too.</span>
-          </div>
-
-          <div className="divider" />
-
-          <label className="field">
-            <span className="label">Your first buy</span>
-            <div className="affix">
-              <input className="input input-lg" inputMode="decimal" value={form.firstBuyEth} onChange={(e) => set("firstBuyEth", e.target.value)} placeholder="0.1" />
-              <span className="suffix">ETH</span>
+            <label className="flabel" htmlFor="first-buy">
+              First buy
+            </label>
+            <div className="amount">
+              <input id="first-buy" className="input" inputMode="decimal" value={form.firstBuyEth} onChange={(e) => set("firstBuyEth", e.target.value)} placeholder="0.1" />
+              <span>ETH</span>
             </div>
             <div className="chips">
-              {["0.05", "0.1", "0.25", "0.5", "1"].map((v) => (
-                <button key={v} type="button" className={`chip${form.firstBuyEth === v ? " on" : ""}`} onClick={() => set("firstBuyEth", v)}>
-                  {v} ETH
+              {BUY_PRESETS.map((v) => (
+                <button key={v} type="button" className={form.firstBuyEth === v ? "on" : ""} onClick={() => set("firstBuyEth", v)}>
+                  {v}
                 </button>
               ))}
             </div>
             <span className="hint">Bought in the launch transaction, before anyone else can trade.</span>
-          </label>
-
-          <div className="toggle" onClick={() => set("lockEnabled", !form.lockEnabled)} role="switch" aria-checked={form.lockEnabled}>
-            <div>
-              <h3 style={{ margin: 0 }}>Lock part of my supply</h3>
-              <span className="hint">Show buyers your commitment and keep earning dividends on it.</span>
-            </div>
-            <span className={`switch${form.lockEnabled ? " on" : ""}`} />
           </div>
 
-          {form.lockEnabled && (
-            <div className="subpanel">
-              <div className="field">
-                <span className="label">Mode</span>
-                <div className="seg wide">
-                  <button type="button" className={!form.vesting ? "on" : ""} onClick={() => set("vesting", false)}>
-                    Lock: all at the end
-                  </button>
-                  <button type="button" className={form.vesting ? "on" : ""} onClick={() => set("vesting", true)}>
-                    Vest: unlock daily
-                  </button>
+          <div className={`lockbox${form.lockEnabled ? " on" : ""}`}>
+            <button type="button" className="switch-row" role="switch" aria-checked={form.lockEnabled} onClick={() => set("lockEnabled", !form.lockEnabled)}>
+              <span>
+                <strong>Lock part of my buy</strong>
+                <span className="hint">Locked coins keep earning dividends</span>
+              </span>
+              <span className={`switch${form.lockEnabled ? " on" : ""}`} />
+            </button>
+            {form.lockEnabled && (
+              <>
+                <div className="field">
+                  <div className="ftop">
+                    <label htmlFor="lock-pct">How much</label>
+                    <b>{form.lockPct}%</b>
+                  </div>
+                  <input id="lock-pct" type="range" min={5} max={100} step={5} value={form.lockPct} onChange={(e) => set("lockPct", Number(e.target.value))} />
                 </div>
-              </div>
-              <div className="field">
-                <div className="spread">
-                  <span className="label">Amount of my first buy</span>
-                  <span className="range-value">{form.lockPct}%</span>
+                <div className="field">
+                  <div className="ftop">
+                    <label htmlFor="lock-days">How long</label>
+                    <b>{form.lockDays} days</b>
+                  </div>
+                  <input
+                    id="lock-days"
+                    type="range"
+                    min={LAUNCH_LOCK_DAYS.min}
+                    max={LAUNCH_LOCK_DAYS.max}
+                    step={1}
+                    value={form.lockDays}
+                    onChange={(e) => set("lockDays", Number(e.target.value))}
+                  />
+                  <div className="chips">
+                    {DAY_PRESETS.map((d) => (
+                      <button key={d} type="button" className={form.lockDays === d ? "on" : ""} onClick={() => set("lockDays", d)}>
+                        {d} days
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <input type="range" min={5} max={100} step={5} value={form.lockPct} style={rangeStyle(form.lockPct, 5, 100)} onChange={(e) => set("lockPct", Number(e.target.value))} />
-              </div>
+                <div className="field">
+                  <span className="flabel">Unlock style</span>
+                  <div className="chips">
+                    <button type="button" className={!form.vesting ? "on" : ""} onClick={() => set("vesting", false)}>
+                      All at the end
+                    </button>
+                    <button type="button" className={form.vesting ? "on" : ""} onClick={() => set("vesting", true)}>
+                      Drip out (vest)
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <details className="adv">
+            <summary>Tax and extras</summary>
+            <div>
               <div className="field">
-                <div className="spread">
-                  <span className="label">Duration</span>
-                  <span className="range-value">{form.lockDays} days</span>
+                <div className="ftop">
+                  <label htmlFor="tax">Trade tax (buy and sell)</label>
+                  <b>{form.buyTaxPct}%</b>
                 </div>
                 <input
+                  id="tax"
                   type="range"
-                  min={LAUNCH_LOCK_DAYS.min}
-                  max={LAUNCH_LOCK_DAYS.max}
-                  step={1}
-                  value={form.lockDays}
-                  style={rangeStyle(form.lockDays, LAUNCH_LOCK_DAYS.min, LAUNCH_LOCK_DAYS.max)}
-                  onChange={(e) => set("lockDays", Number(e.target.value))}
+                  min={minTax}
+                  max={maxTax}
+                  step={0.5}
+                  value={form.buyTaxPct}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setForm((f) => ({ ...f, buyTaxPct: v, sellTaxPct: v }));
+                  }}
                 />
+                <span className="hint">Taken on every buy and sell. It pays holders, you, and Clanker.</span>
+              </div>
+              <div className="field">
+                <div className="ftop">
+                  <label htmlFor="holders">Share of tax paid to holders</label>
+                  <b>{form.holderSharePct}%</b>
+                </div>
+                <input
+                  id="holders"
+                  type="range"
+                  min={10}
+                  max={100 - Math.ceil(integratorPct)}
+                  step={5}
+                  value={form.holderSharePct}
+                  onChange={(e) => set("holderSharePct", Number(e.target.value))}
+                />
+                <span className="hint">Locked supply earns from this share. The rest goes to you as creator fees.</span>
+              </div>
+              <div className="field">
+                <span className="flabel">Minimum holding to earn</span>
                 <div className="chips">
-                  {[30, 45, 60, 90].map((d) => (
-                    <button key={d} type="button" className={`chip${form.lockDays === d ? " on" : ""}`} onClick={() => set("lockDays", d)}>
-                      {d === 30 ? "1 month" : d === 60 ? "2 months" : d === 90 ? "3 months" : "6 weeks"}
+                  {MIN_HOLDINGS.map((m) => (
+                    <button key={m.tokens} type="button" className={form.minHolding === m.tokens ? "on" : ""} onClick={() => set("minHolding", m.tokens)}>
+                      {m.label}
                     </button>
                   ))}
                 </div>
+                <span className="hint">The vault pools every lock into one holding, so small locks clear this too.</span>
               </div>
+              <label className="field">
+                <span className="flabel">Website</span>
+                <input className="input" value={form.website} onChange={(e) => set("website", e.target.value)} placeholder="https://" />
+              </label>
             </div>
-          )}
+          </details>
         </div>
 
-        <aside className="grid sticky">
-          <div className="card edge">
-            <div className="card-head">
-              <h3 style={{ margin: 0 }}>Summary</h3>
-              <span className="pill gold">
-                <span className="dot" />
-                Clanker v5
-              </span>
-            </div>
+        <aside className="side">
+          <span className="label">How it shows in the feed</span>
+          <FeedCard
+            symbol={sym}
+            name={form.name || "Your coin"}
+            image={form.image}
+            vesting={form.vesting}
+            sub={locking ? `$${sym} · ${form.lockPct}% of first buy locked` : `$${sym} · nothing locked`}
+            progress={0}
+            meta={locking ? [`${form.lockDays}d left`, "by you", "just now"] : ["by you", "just now"]}
+            earned="0 ETH"
+            ready="0 ETH"
+          />
 
-            {locking && (
-              <>
-                <span className="label">Your first buy</span>
-                <div className="supply-bar mt" style={{ marginTop: 8 }}>
-                  <div className="locked" style={{ width: `${form.lockPct}%` }} />
-                  <div className="free" />
-                  <div className="lbl">
-                    <span>{form.lockPct}% {form.vesting ? "vesting" : "locked"}</span>
-                    <span>{100 - form.lockPct}% to wallet</span>
-                  </div>
-                </div>
-                <p className="hint mt" style={{ marginTop: 10 }}>
-                  {form.vesting
-                    ? `Unlocks a little every second until ${dateText(unlockAt)}.`
-                    : `Unlocks in full on ${dateText(unlockAt)}.`}{" "}
-                  Earns holder dividends the whole time.
-                </p>
-                <div className="divider" />
-              </>
-            )}
+          <div className="panel" style={{ gap: 14 }}>
+            <dl className="rows">
+              <div>
+                <dt>First buy</dt>
+                <dd>{eth(firstBuyWei)}</dd>
+              </div>
+              <div>
+                <dt>Locked</dt>
+                <dd>{locking ? `${form.lockPct}% · ${form.vesting ? "vest" : "lock"}` : "None"}</dd>
+              </div>
+              <div>
+                <dt>Unlocks</dt>
+                <dd>{locking ? dateText(unlockAt) : "—"}</dd>
+              </div>
+              <div>
+                <dt>Clanker launch fee</dt>
+                <dd>{launchFee === undefined ? "—" : eth(launchFee)}</dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd>{launchFee === undefined ? "—" : eth(launchFee + firstBuyWei)}</dd>
+              </div>
+            </dl>
 
             {split && (
-              <>
-                <span className="label">Every {form.buyTaxPct}% tax splits into</span>
-                <div className="split-bar">
-                  <span className="s-holders" style={{ flex: split.holders }} />
-                  <span className="s-creator" style={{ flex: split.creator }} />
-                  {split.platform > 0 && <span className="s-platform" style={{ flex: split.platform }} />}
-                  <span className="s-protocol" style={{ flex: split.protocol }} />
+              <div className="field">
+                <span className="hint">Every {form.buyTaxPct}% trade tax goes to</span>
+                <div className="split">
+                  <i className="s-holders" style={{ flex: split.holders }} />
+                  <i className="s-creator" style={{ flex: split.creator }} />
+                  {split.platform > 0 && <i className="s-platform" style={{ flex: split.platform }} />}
+                  <i className="s-protocol" style={{ flex: split.protocol }} />
                 </div>
                 <div className="legend">
                   <span>
@@ -386,7 +392,7 @@ export function Launch() {
                   {split.platform > 0 && (
                     <span>
                       <i className="s-platform" />
-                      Vault {pct(split.platform)}
+                      Platform {pct(split.platform)}
                     </span>
                   )}
                   <span>
@@ -394,51 +400,29 @@ export function Launch() {
                     Clanker {pct(split.protocol)}
                   </span>
                 </div>
-                <div className="divider" />
-              </>
+              </div>
             )}
 
-            <dl className="kv">
-              <div>
-                <dt>Clanker launch fee</dt>
-                <dd>{launchFee === undefined ? "…" : eth(launchFee)}</dd>
-              </div>
-              <div>
-                <dt>First buy</dt>
-                <dd>{eth(firstBuyWei)}</dd>
-              </div>
-              <div>
-                <dt>
-                  <strong style={{ color: "var(--text)" }}>Total</strong>
-                </dt>
-                <dd>
-                  <strong>{launchFee === undefined ? "…" : eth(launchFee + firstBuyWei)}</strong>
-                </dd>
-              </div>
-            </dl>
-
-            <div className="grid mt">
-              {launchesOpen === false && <p className="warn">Clanker has paused new launches.</p>}
-              {errors.length > 0 && (form.name || form.symbol) && <p className="note">{errors[0]}</p>}
-              {step && (
-                <p className="note">
-                  {step}{" "}
-                  <button className="btn btn-sm btn-ghost" onClick={() => abort.current?.abort()}>
-                    Cancel
-                  </button>
-                </p>
-              )}
-              <WalletGate>
-                <button
-                  className="btn btn-primary btn-lg full"
-                  disabled={!LAUNCHER || working || errors.length > 0 || launchesOpen === false || launchFee === undefined}
-                  onClick={submit}
-                >
-                  {working ? "Launching…" : locking ? `Launch & ${form.vesting ? "vest" : "lock"} ${form.lockPct}%` : "Launch token"}
+            {launchesOpen === false && <p className="warn">Clanker has paused new launches.</p>}
+            {errors.length > 0 && (form.name || form.symbol) && <p className="note">{errors[0]}</p>}
+            {step && (
+              <p className="note">
+                {step}{" "}
+                <button className="btn btn-sm btn-ghost" onClick={() => abort.current?.abort()}>
+                  Cancel
                 </button>
-              </WalletGate>
-              <TxStatus state={tx.state} />
-            </div>
+              </p>
+            )}
+            <WalletGate>
+              <button
+                className="btn btn-primary btn-lg full"
+                disabled={!LAUNCHER || working || errors.length > 0 || launchesOpen === false || launchFee === undefined}
+                onClick={submit}
+              >
+                {working ? "Launching…" : locking ? `Launch $${sym} & ${form.vesting ? "vest" : "lock"} ${form.lockPct}%` : `Launch $${sym}`}
+              </button>
+            </WalletGate>
+            <TxStatus state={tx.state} />
           </div>
         </aside>
       </div>
