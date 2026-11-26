@@ -7,6 +7,7 @@ import { LockTokens } from "./components/LockTokens";
 import { MyVault } from "./components/MyVault";
 import { How } from "./components/How";
 import { Ticker } from "./components/Ticker";
+import { TokenAddress } from "./components/TokenAddress";
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -127,6 +128,7 @@ export function App() {
       <footer className="footer">
         <div className="wrap">
           <span>clank vault · {appChain.name} · built on Clanker v5</span>
+          <TokenAddress compact />
           <span>No admin keys · 0% vault fee · Not audited</span>
         </div>
       </footer>

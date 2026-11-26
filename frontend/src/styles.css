@@ -1361,3 +1361,52 @@ details.adv > div {
   color: var(--bad);
   font-size: 13px;
 }
+
+/* $VAULT contract address */
+.ca {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 10px 10px 10px 14px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--blue-edge);
+  width: fit-content;
+  max-width: 100%;
+}
+.ca-label {
+  font: 800 15px var(--display);
+  color: var(--blue);
+  letter-spacing: -0.02em;
+}
+.ca-addr {
+  font: 500 13.5px var(--mono);
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.ca-acts {
+  display: flex;
+  gap: 6px;
+}
+.ca-mini button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text);
+}
+.ca-mini code {
+  font: 500 12.5px var(--mono);
+}
+.ca-mini button:hover code {
+  color: var(--blue);
+}
+@media (max-width: 520px) {
+  .ca-addr {
+    font-size: 11px;
+    letter-spacing: -0.02em;
+  }
+}

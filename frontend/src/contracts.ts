@@ -34,3 +34,7 @@ export const CLANKER_V5 = {
 /** Matches ClankLauncher.MIN_LOCK / MAX_LOCK and ClankVault.MIN_DURATION. */
 export const LAUNCH_LOCK_DAYS = { min: 30, max: 90 } as const;
 export const VAULT_MIN_DAYS = 1;
+
+/** The $VAULT token (Clanker v5 on Base mainnet). Shown on the site; not used by any contract call. */
+export const VAULT_TOKEN: Address = getAddress("0x6A744e7Bb1eB490F30783cBdD328B06f700CCCCc");
+export const VAULT_TOKEN_URL = `https://basescan.org/token/${VAULT_TOKEN}`;
