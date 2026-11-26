@@ -9,6 +9,7 @@ import {ClankLauncher} from "../src/ClankLauncher.sol";
 import {
     IClankerV5Factory,
     IClankerV5FactoryPool,
+    IClankerV5FeeEscrow,
     ITaxDividend,
     IPoolManager,
     PoolKey,
@@ -74,6 +75,7 @@ contract Swapper {
 contract ClankVaultForkTest is Test {
     address constant FACTORY = 0x572e88D3cD7f23E4241EB6ceDD96667271bF09A0;
     address constant HOOK = 0x5E320eA6278107968C119942E57d876c5F922AcC;
+    address constant ESCROW = 0x5dd237d1f716C65426CCd2FAe82B95109825FA61;
 
     ClankVault vault;
     ClankLauncher launcher;
@@ -93,8 +95,19 @@ contract ClankVaultForkTest is Test {
             require(actors[i].code.length == 0, "test actor has code on Base");
             vm.deal(actors[i], 1000 ether);
         }
-        vault = new ClankVault(IClankerV5Factory(FACTORY));
-        launcher = new ClankLauncher(IClankerV5Factory(FACTORY), vault, treasury, 10_000_000);
+        // FORK_TREASURY: run the suite against the real treasury (it may be a contract or a 7702-delegated EOA).
+        treasury = vm.envOr("FORK_TREASURY", treasury);
+        // FORK_VAULT + FORK_LAUNCHER: test the deployed contracts instead of fresh ones.
+        address dv = vm.envOr("FORK_VAULT", address(0));
+        address dl = vm.envOr("FORK_LAUNCHER", address(0));
+        if (dv != address(0) && dl != address(0)) {
+            vault = ClankVault(payable(dv));
+            launcher = ClankLauncher(payable(dl));
+            treasury = launcher.integratorFeeRecipient();
+        } else {
+            vault = new ClankVault(IClankerV5Factory(FACTORY));
+            launcher = new ClankLauncher(IClankerV5Factory(FACTORY), vault, treasury, 10_000_000);
+        }
         swapper = new Swapper(IPoolManager(IClankerV5FactoryPool(FACTORY).poolManager()));
     }
 
@@ -119,6 +132,9 @@ contract ClankVaultForkTest is Test {
         uint256 c = vault.claimable(lockId);
         console.log("alice claimable after volume (wei)", c);
         assertGt(c, 0, "locked supply earns dividends");
+        uint256 platformOwed = IClankerV5FeeEscrow(ESCROW).owed(treasury, address(0));
+        console.log("platform fees owed to treasury (wei)", platformOwed);
+        assertGt(platformOwed, 0, "treasury earns the integrator share");
         assertEq(vault.releasable(lockId), 0, "still locked");
 
         uint256 b0 = alice.balance;

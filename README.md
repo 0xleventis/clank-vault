@@ -39,9 +39,20 @@ INTEGRATOR_RECIPIENT=0x... INTEGRATOR_SHARE=10000000 \
   forge script script/Deploy.s.sol --rpc-url base --account <keystore> --broadcast --verify
 ```
 
-Then set `VAULT_BY_CHAIN` / `LAUNCHER_BY_CHAIN` in `frontend/src/contracts.ts` and push. Until then, the site runs
-in preview mode with transactions disabled.
+Then set `VAULT_BY_CHAIN` / `LAUNCHER_BY_CHAIN` in `frontend/src/contracts.ts` and push.
 
 ## Frontend
 
 `frontend/`: Vite + React + wagmi. `npm run abis` regenerates `src/abis.ts` from `out/` after `forge build`.
+
+## Base mainnet
+
+| Contract | Address |
+| --- | --- |
+| ClankVault | [`0xE3e934f3F2b22fCe0E2246Cd8D2Ab566EFf2AFbC`](https://basescan.org/address/0xE3e934f3F2b22fCe0E2246Cd8D2Ab566EFf2AFbC) |
+| ClankLauncher | [`0x89655050236898CFCE71Bd208e502fE1312404d8`](https://basescan.org/address/0x89655050236898CFCE71Bd208e502fE1312404d8) |
+
+Deployed 2026-11-26 and verified on Sourcify (exact match). The launcher's platform share is 10% (`10_000_000`) to
+`0x6bC8F35E84d8313ddD8897ddEc2bd1Cbc37Db2ce`. Neither contract has an owner.
+
+Fork-test the deployed contracts: `FORK_VAULT=0xE3e9… FORK_LAUNCHER=0x8965… BASE_RPC_URL=https://mainnet.base.org forge test --mc ClankVaultForkTest`.

@@ -2,14 +2,14 @@ import { getAddress, type Address } from "viem";
 import { base, baseSepolia, foundry } from "viem/chains";
 import { appChain } from "./chain";
 
-/** Deployments per chain. Empty until deployed; VITE_VAULT / VITE_LAUNCHER override (e.g. a local fork). */
+/** Deployments per chain. VITE_VAULT / VITE_LAUNCHER override (e.g. a local fork). */
 const VAULT_BY_CHAIN: Record<number, Address | undefined> = {
-  [base.id]: undefined,
+  [base.id]: "0xE3e934f3F2b22fCe0E2246Cd8D2Ab566EFf2AFbC",
   [baseSepolia.id]: undefined,
   [foundry.id]: undefined,
 };
 const LAUNCHER_BY_CHAIN: Record<number, Address | undefined> = {
-  [base.id]: undefined,
+  [base.id]: "0x89655050236898CFCE71Bd208e502fE1312404d8",
   [baseSepolia.id]: undefined,
   [foundry.id]: undefined,
 };
