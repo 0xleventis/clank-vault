@@ -49,7 +49,7 @@ export function FeedCard(p: FeedCardProps) {
   );
   const cls = `lc${p.example ? " example" : ""}`;
   return p.href ? (
-    <a className={cls} href={p.href} target="_blank" rel="noreferrer">
+    <a className={cls} href={p.href}>
       {body}
     </a>
   ) : (

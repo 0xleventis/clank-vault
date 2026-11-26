@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useAccount, useWriteContract } from "wagmi";
 import { vaultAbi } from "../abis";
 import { VAULT } from "../contracts";
-import { addressUrl, appChain } from "../chain";
+import { appChain } from "../chain";
 import { compactTokens, eth } from "../lib/format";
-import { dateText, progress, timeLeft, type LockView } from "../lib/locks";
+import { dateText, progress, timeLeft, vaultHref, type LockView } from "../lib/locks";
 import { TxStatus, useTx } from "../lib/tx";
 import { Avatar } from "./Avatar";
 
@@ -45,12 +45,14 @@ export function LockRow({ lock }: { lock: LockView }) {
   return (
     <article className="vrow">
       <div className="vrow-main">
-        <a href={addressUrl(lock.token)} target="_blank" rel="noreferrer" aria-label={`$${lock.symbol} on the explorer`}>
+        <a href={vaultHref(lock.id)} aria-label={`Vault #${lock.id} page`}>
           <Avatar image={lock.image} symbol={lock.symbol} size={56} />
         </a>
         <div>
           <h3>
-            <span className="ellipsis">{lock.name || `$${lock.symbol}`}</span>
+            <a className="ellipsis vrow-link" href={vaultHref(lock.id)}>
+              {lock.name || `$${lock.symbol}`}
+            </a>
             <span className={`tag${lock.vesting ? " vest" : ""}`}>{lock.vesting ? "Vest" : "Lock"}</span>
           </h3>
           <span className="hint mono">

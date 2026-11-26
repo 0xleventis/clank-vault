@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
-import { addressUrl } from "../chain";
 import { DEPLOYED } from "../contracts";
 import { compactTokens, eth, shortAddress } from "../lib/format";
-import { FEED_SIZE, ago, earned, progress, timeLeft, useFeedLocks, type LockView } from "../lib/locks";
+import { FEED_SIZE, ago, earned, progress, timeLeft, useFeedLocks, vaultHref, type LockView } from "../lib/locks";
 import { Avatar } from "./Avatar";
 import { FeedCard, type FeedCardProps } from "./FeedCard";
 import { TokenAddress } from "./TokenAddress";
@@ -46,7 +45,7 @@ function toCard(l: LockView): FeedCardProps {
     meta: [l.end <= now ? "Unlocked" : timeLeft(l.end).replace(/ \d+h left$/, " left"), `by ${shortAddress(l.owner)}`, ago(l.start)],
     earned: eth(earned(l)),
     ready: eth(l.claimable),
-    href: addressUrl(l.token),
+    href: vaultHref(l.id),
   };
 }
 
@@ -120,7 +119,7 @@ export function Home() {
       </div>
 
       {top && (
-        <a className="king" href={addressUrl(top.token)} target="_blank" rel="noreferrer">
+        <a className="king" href={vaultHref(top.id)}>
           <Avatar image={top.image} symbol={top.symbol} size={64} />
           <div>
             <span className="crown">Top earner in the feed</span>

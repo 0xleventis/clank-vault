@@ -19,7 +19,7 @@ import {
   taxSplit,
   type LaunchForm,
 } from "../lib/launch";
-import { safeImage, dateText } from "../lib/locks";
+import { safeImage, dateText, lockIdsFromReceipt, vaultHref } from "../lib/locks";
 import { TxStatus, WalletGate, useTx } from "../lib/tx";
 import { eth, pct } from "../lib/format";
 import { Avatar } from "./Avatar";
@@ -150,8 +150,10 @@ export function Launch() {
             value,
             chainId: appChain.id,
           }),
-        () => {
-          window.location.hash = "#/vault";
+        (_hash, receipt) => {
+          // Launched with a lock → open the new vault's page; without one → My vault.
+          const [id] = lockIdsFromReceipt(receipt);
+          window.location.hash = id !== undefined ? vaultHref(id) : "#/vault";
         },
       );
     } catch (e) {

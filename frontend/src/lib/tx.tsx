@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Hex } from "viem";
+import type { Hex, TransactionReceipt } from "viem";
 import { useAccount, usePublicClient, useSwitchChain } from "wagmi";
 import { useQueryClient } from "@tanstack/react-query";
 import { appChain, txUrl } from "../chain";
@@ -19,7 +19,7 @@ export function useTx() {
   const queryClient = useQueryClient();
   const [state, setState] = useState<TxState>({ status: "idle" });
 
-  async function run(send: () => Promise<Hex>, onDone?: (hash: Hex) => void) {
+  async function run(send: () => Promise<Hex>, onDone?: (hash: Hex, receipt: TransactionReceipt) => void) {
     setState({ status: "signing" });
     try {
       const hash = await send();
@@ -28,7 +28,7 @@ export function useTx() {
       if (receipt.status !== "success") throw new Error("The transaction failed on-chain.");
       setState({ status: "done", hash });
       await queryClient.invalidateQueries();
-      onDone?.(hash);
+      onDone?.(hash, receipt);
     } catch (e) {
       setState({ status: "error", error: errorText(e) });
     }

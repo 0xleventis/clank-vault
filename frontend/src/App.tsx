@@ -8,6 +8,7 @@ import { MyVault } from "./components/MyVault";
 import { How } from "./components/How";
 import { Ticker } from "./components/Ticker";
 import { TokenAddress } from "./components/TokenAddress";
+import { VaultPage } from "./components/VaultPage";
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -80,7 +81,7 @@ const NAV = [
 
 export function App() {
   const route = useHash();
-  const [section] = route.split("/");
+  const [section, param = ""] = route.split("/");
   const current = section ?? "";
 
   let page: React.ReactNode;
@@ -88,6 +89,7 @@ export function App() {
   else if (section === "lock") page = <LockTokens />;
   else if (section === "vault") page = <MyVault />;
   else if (section === "how") page = <How />;
+  else if (section === "v") page = <VaultPage rawId={param} />;
   else page = <Home />;
 
   return (
@@ -122,7 +124,7 @@ export function App() {
           </a>
         ))}
       </nav>
-      <main className="wrap" key={current}>
+      <main className="wrap" key={route}>
         {page}
       </main>
       <footer className="footer">

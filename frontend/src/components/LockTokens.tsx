@@ -6,7 +6,7 @@ import { clankerFactoryAbi, dividendAbi, tokenAbi } from "../extAbis";
 import { CLANKER_V5, VAULT } from "../contracts";
 import { appChain } from "../chain";
 import { compactTokens } from "../lib/format";
-import { dateText } from "../lib/locks";
+import { dateText, lockIdsFromReceipt, vaultHref } from "../lib/locks";
 import { TxStatus, WalletGate, useTx } from "../lib/tx";
 import { Avatar } from "./Avatar";
 import { NotLiveBanner } from "./NotDeployed";
@@ -126,8 +126,9 @@ export function LockTokens() {
           args: [token!, amount, address!, BigInt(end), vesting],
           chainId: appChain.id,
         }),
-      () => {
-        window.location.hash = "#/vault";
+      (_hash, receipt) => {
+        const [id] = lockIdsFromReceipt(receipt);
+        window.location.hash = id !== undefined ? vaultHref(id) : "#/vault";
       },
     );
 

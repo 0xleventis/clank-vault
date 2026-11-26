@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Address } from "viem";
+import { parseEventLogs, type Address, type TransactionReceipt } from "viem";
 import { useReadContract, useReadContracts } from "wagmi";
 import { vaultAbi } from "../abis";
 import { tokenAbi } from "../extAbis";
@@ -172,4 +172,19 @@ export function useFeedLocks() {
   const { ids, count } = useRecentLockIds(FEED_SIZE);
   const { locks, isLoading } = useLocks(ids);
   return { locks, count, isLoading: isLoading || (!!VAULT && ids === undefined) };
+}
+
+/** In-app route for one lock, e.g. "#/v/12". */
+export const vaultHref = (id: bigint | number) => `#/v/${id.toString()}`;
+
+/** Full shareable URL for one lock. */
+export const vaultUrl = (id: bigint | number) =>
+  `${window.location.origin}${window.location.pathname}${vaultHref(id)}`;
+
+/** Lock ids created by a transaction: the vault's Locked events in its receipt. */
+export function lockIdsFromReceipt(receipt: TransactionReceipt): bigint[] {
+  if (!VAULT) return [];
+  return parseEventLogs({ abi: vaultAbi, eventName: "Locked", logs: receipt.logs })
+    .filter((log) => log.address.toLowerCase() === VAULT!.toLowerCase())
+    .map((log) => log.args.id);
 }
