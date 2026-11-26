@@ -152,3 +152,24 @@ export function safeImage(url: string | undefined): string | undefined {
   if (/^https:\/\//i.test(u) || /^data:image\/(png|jpe?g|gif|webp);/i.test(u)) return u;
   return undefined;
 }
+
+/** "3m ago", "5h ago", "2d ago". */
+export function ago(ts: number, now = Date.now() / 1000) {
+  const s = Math.max(0, now - ts);
+  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m ago`;
+  if (s < 86_400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86_400)}d ago`;
+}
+
+/** ETH a lock has earned so far: claimed plus ready to claim. */
+export const earned = (l: Pick<LockView, "claimed" | "claimable">) => l.claimed + l.claimable;
+
+/** How many of the newest locks the feed and ticker show. */
+export const FEED_SIZE = 24;
+
+/** The newest locks, shared by the feed and the ticker (wagmi dedupes the reads). */
+export function useFeedLocks() {
+  const { ids, count } = useRecentLockIds(FEED_SIZE);
+  const { locks, isLoading } = useLocks(ids);
+  return { locks, count, isLoading: isLoading || (!!VAULT && ids === undefined) };
+}

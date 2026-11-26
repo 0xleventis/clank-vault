@@ -1,156 +1,226 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { addressUrl } from "../chain";
 import { DEPLOYED } from "../contracts";
-import { eth } from "../lib/format";
-import { useLocks, useRecentLockIds } from "../lib/locks";
-import { LockCard } from "./LockCard";
-import { VaultDial } from "./VaultDial";
+import { compactTokens, eth, shortAddress } from "../lib/format";
+import { FEED_SIZE, ago, earned, progress, timeLeft, useFeedLocks, type LockView } from "../lib/locks";
+import { Avatar } from "./Avatar";
+import { FeedCard, type FeedCardProps } from "./FeedCard";
+
+type Sort = "new" | "earned" | "ready" | "soon";
+const SORTS: { key: Sort; label: string }[] = [
+  { key: "new", label: "New" },
+  { key: "earned", label: "Top earners" },
+  { key: "ready", label: "Most to claim" },
+  { key: "soon", label: "Unlocking soon" },
+];
+const cmp = (a: bigint, b: bigint) => (a > b ? -1 : a < b ? 1 : 0);
+const SORTERS: Record<Sort, (a: LockView, b: LockView) => number> = {
+  new: (a, b) => cmp(a.id, b.id),
+  earned: (a, b) => cmp(earned(a), earned(b)),
+  ready: (a, b) => cmp(a.claimable, b.claimable),
+  soon: (a, b) => {
+    const now = Date.now() / 1000;
+    const la = a.end <= now ? Infinity : a.end;
+    const lb = b.end <= now ? Infinity : b.end;
+    return la - lb;
+  },
+};
+
+/** Shown only before the contracts are deployed, so the feed isn't a blank page. Clearly labelled as examples. */
+const EXAMPLES: FeedCardProps[] = [
+  { symbol: "TIDE", name: "Tidepool", vesting: false, sub: "$TIDE · 95M locked", progress: 0.33, meta: ["40d left"], earned: "0.507 ETH", ready: "0.048 ETH", example: true },
+  { symbol: "FORGE", name: "Forge Protocol", vesting: true, sub: "$FORGE · 180M locked", progress: 0.64, meta: ["21d left"], earned: "1.284 ETH", ready: "0.112 ETH", example: true },
+  { symbol: "OKRA", name: "Okra Club", vesting: false, sub: "$OKRA · 250M locked", progress: 0.88, meta: ["7d left"], earned: "2.031 ETH", ready: "0.219 ETH", example: true },
+];
+
+function toCard(l: LockView): FeedCardProps {
+  const now = Date.now() / 1000;
+  return {
+    symbol: l.symbol,
+    name: l.name,
+    image: l.image,
+    vesting: l.vesting,
+    sub: `$${l.symbol} · ${compactTokens(l.amount - l.released)} locked`,
+    progress: progress(l),
+    meta: [l.end <= now ? "Unlocked" : timeLeft(l.end).replace(/ \d+h left$/, " left"), `by ${shortAddress(l.owner)}`, ago(l.start)],
+    earned: eth(earned(l)),
+    ready: eth(l.claimable),
+    href: addressUrl(l.token),
+  };
+}
 
 export function Home() {
-  const { ids, count } = useRecentLockIds(9);
-  const { locks } = useLocks(ids);
-  const totals = useMemo(() => {
-    let claimed = 0n;
-    let ready = 0n;
-    const tokens = new Set<string>();
-    for (const l of locks) {
-      claimed += l.claimed;
-      ready += l.claimable;
-      tokens.add(l.token);
-    }
-    return { claimed, ready, tokens: tokens.size };
+  const { locks, count, isLoading } = useFeedLocks();
+  const [sort, setSort] = useState<Sort>("new");
+  const [query, setQuery] = useState("");
+
+  const total = useMemo(() => locks.reduce((s, l) => s + earned(l), 0n), [locks]);
+  const top = useMemo(() => {
+    const best = locks.reduce<LockView | undefined>((b, l) => (!b || earned(l) > earned(b) ? l : b), undefined);
+    return best && earned(best) > 0n ? best : undefined;
   }, [locks]);
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase().replace(/^\$/, "");
+    return locks
+      .filter((l) => !q || l.symbol.toLowerCase().includes(q) || l.name.toLowerCase().includes(q))
+      .sort(SORTERS[sort]);
+  }, [locks, sort, query]);
 
   return (
     <div className="page">
-      <section className="hero">
+      <div className="pitch">
         <div>
-          <div className="eyebrow">Built on Clanker v5 · Base</div>
           <h1>
-            Lock your supply.
+            Lock your bags.
             <br />
-            <em className="gold">Keep the dividends.</em>
+            <em>Keep the dividends.</em>
           </h1>
-          <p className="lead">
-            Every other locker quietly keeps the holder rewards your locked tokens earn. Clank Vault passes them back
-            to you. Lock or vest your supply and claim your share of every trade's dividends, in ETH, with one click.
+          <p>
+            Clanker v5 coins pay holders on every trade. Other lockers keep that money stuck. Clank Vault pays it out
+            to whoever locked, in ETH, any time.
           </p>
-          <div className="hero-cta">
-            <a className="btn btn-primary btn-lg" href="#/launch">
-              Launch a token
-            </a>
-            <a className="btn btn-lg" href="#/lock">
-              Lock existing tokens
-            </a>
-          </div>
         </div>
-        <VaultDial />
-      </section>
-
-      <section className="stats">
-        <div className="stat">
-          <div className="value">{count === undefined ? "—" : count.toString()}</div>
-          <div className="label">Locks created</div>
-        </div>
-        <div className="stat">
-          <div className="value">{DEPLOYED ? eth(totals.claimed + totals.ready) : "—"}</div>
-          <div className="label">Dividends earned by recent locks</div>
-        </div>
-        <div className="stat">
-          <div className="value">0%</div>
-          <div className="label">Vault fee: dividends are yours</div>
-        </div>
-      </section>
-
-      <section className="mt-lg">
-        <div className="section-head">
-          <div>
-            <div className="eyebrow">The difference</div>
-            <h2>Locked doesn't mean idle.</h2>
-          </div>
-        </div>
-        <div className="compare">
-          <div className="card">
-            <h3 className="muted">A typical token locker</h3>
-            <ul className="ticks">
-              <li>Tokens sit in a contract that is the holder on paper</li>
-              <li>Holder dividends on that supply build up where nobody can claim them</li>
-              <li>The longer you lock, the more you give up</li>
-            </ul>
-          </div>
-          <div className="card edge">
-            <h3>
-              <span className="gold">Clank Vault</span>
-            </h3>
-            <ul className="ticks yes">
-              <li>The vault claims its own Clanker dividends and credits every locker pro-rata</li>
-              <li>Claim at any time while your tokens stay locked</li>
-              <li>Locks and linear vests, no admin keys, no fee, no early exits</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section className="mt-lg">
-        <div className="section-head">
-          <div>
-            <div className="eyebrow">How it works</div>
-            <h2>Three steps. No trade-offs.</h2>
-          </div>
-          <a className="btn btn-sm" href="#/how">
-            Read the details
+        <div className="row">
+          <a className="btn btn-primary btn-lg" href="#/launch">
+            Launch a coin
+          </a>
+          <a className="btn btn-lg" href="#/lock">
+            Lock a coin
           </a>
         </div>
-        <div className="steps">
-          <div className="card">
-            <div className="step-n">i.</div>
-            <h3>Launch or bring a token</h3>
-            <p className="muted small">
-              Launch on Clanker v5 from here with a first buy, or lock any Clanker v5 token you already hold.
-            </p>
-          </div>
-          <div className="card">
-            <div className="step-n">ii.</div>
-            <h3>Lock or vest for 1–3 months</h3>
-            <p className="muted small">
-              Pick how much of your supply and for how long. Cliff lock or linear vest, enforced by the contract.
-            </p>
-          </div>
-          <div className="card">
-            <div className="step-n">iii.</div>
-            <h3>Claim your dividends</h3>
-            <p className="muted small">
-              Every trade's holder tax builds up for the vault. Your share of it is ready to claim in ETH whenever
-              you like.
-            </p>
-          </div>
-        </div>
-      </section>
+      </div>
 
-      <section className="mt-lg">
-        <div className="section-head">
-          <div>
-            <div className="eyebrow">Live</div>
-            <h2>Latest locks</h2>
-          </div>
-        </div>
-        {!DEPLOYED ? (
-          <div className="card empty">
-            <h3>Opening soon</h3>
-            <p>The vault contracts aren't deployed on Base yet. Every page is ready to explore.</p>
-          </div>
-        ) : locks.length === 0 ? (
-          <div className="card empty">
-            <h3>No locks yet</h3>
-            <p>Be the first: launch a token and lock part of your supply.</p>
-          </div>
+      <div className="statline">
+        {DEPLOYED ? (
+          <span className="live">
+            <span className="pulse" />
+            Live
+          </span>
         ) : (
-          <div className="lock-grid">
-            {locks.map((l) => (
-              <LockCard key={l.id.toString()} lock={l} readOnly />
+          <span className="live off">
+            <span className="pulse" />
+            Opening soon
+          </span>
+        )}
+        <span>
+          <b>{count === undefined ? "—" : count.toLocaleString()}</b>locks
+        </span>
+        <span>
+          <b className="green">{DEPLOYED ? eth(total) : "—"}</b>earned by the latest {FEED_SIZE}
+        </span>
+        <span>
+          <b>0%</b>vault fee
+        </span>
+        <span>
+          <b>0</b>admin keys
+        </span>
+      </div>
+
+      {top && (
+        <a className="king" href={addressUrl(top.token)} target="_blank" rel="noreferrer">
+          <Avatar image={top.image} symbol={top.symbol} size={64} />
+          <div>
+            <span className="crown">Top earner in the feed</span>
+            <h3 className="ellipsis">
+              {top.name || `$${top.symbol}`}{" "}
+              <span className="muted mono" style={{ fontSize: 14 }}>
+                ${top.symbol}
+              </span>
+            </h3>
+          </div>
+          <div className="nums">
+            <div>
+              <span>Earned by lockers</span>
+              <b className="green">{eth(earned(top))}</b>
+            </div>
+            <div>
+              <span>Locked</span>
+              <b>{compactTokens(top.amount - top.released)}</b>
+            </div>
+            <div>
+              <span>Unlocks</span>
+              <b>{timeLeft(top.end).replace(/ left$/, "")}</b>
+            </div>
+          </div>
+        </a>
+      )}
+
+      {DEPLOYED && (
+        <div className="feed-bar">
+          <div className="filters" role="group" aria-label="Sort locks">
+            {SORTS.map((s) => (
+              <button key={s.key} type="button" className={sort === s.key ? "on" : ""} aria-pressed={sort === s.key} onClick={() => setSort(s.key)}>
+                {s.label}
+              </button>
             ))}
           </div>
-        )}
-      </section>
+          <label className="search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="muted" aria-hidden>
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
+            <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search coin or ticker" aria-label="Search locks" />
+          </label>
+        </div>
+      )}
+
+      {!DEPLOYED ? (
+        <>
+          <div className="feed">
+            {EXAMPLES.map((e) => (
+              <FeedCard key={e.symbol} {...e} />
+            ))}
+          </div>
+          <p className="hint">
+            Example cards. The vault contracts aren't deployed on Base yet; this feed fills with real locks once they
+            are.
+          </p>
+        </>
+      ) : isLoading ? (
+        <div className="empty">
+          <p>Loading the latest locks…</p>
+        </div>
+      ) : locks.length === 0 ? (
+        <div className="empty">
+          <h3>No locks yet</h3>
+          <p>Be the first: launch a coin and lock part of your buy, or lock a Clanker v5 coin you hold.</p>
+          <a className="btn btn-primary" href="#/launch">
+            Launch a coin
+          </a>
+        </div>
+      ) : shown.length === 0 ? (
+        <div className="empty">
+          <p>No coin in the feed matches “{query}”.</p>
+        </div>
+      ) : (
+        <div className="feed">
+          {shown.map((l) => (
+            <FeedCard key={l.id.toString()} {...toCard(l)} />
+          ))}
+        </div>
+      )}
+
+      <div className="sec-title">
+        <h2>How it works</h2>
+        <a href="#/how">Details →</a>
+      </div>
+      <div className="how">
+        <div>
+          <span className="n">01</span>
+          <h3>Launch or bring a coin</h3>
+          <p>Launch on Clanker v5 with a first buy, or lock any Clanker v5 coin you hold.</p>
+        </div>
+        <div>
+          <span className="n">02</span>
+          <h3>Lock it</h3>
+          <p>Cliff lock or vest, 1 day and up. Nobody can pull it early, not even us.</p>
+        </div>
+        <div>
+          <span className="n">03</span>
+          <h3>Claim ETH</h3>
+          <p>Every trade pays the vault. Your cut is claimable whenever you want.</p>
+        </div>
+      </div>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { Launch } from "./components/Launch";
 import { LockTokens } from "./components/LockTokens";
 import { MyVault } from "./components/MyVault";
 import { How } from "./components/How";
+import { Ticker } from "./components/Ticker";
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -20,17 +21,66 @@ function useHash() {
   return hash.replace(/^#\/?/, "").split("?")[0];
 }
 
+const icon = (d: React.ReactNode) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {d}
+  </svg>
+);
+
 const NAV = [
-  { href: "#/", key: "", label: "Overview" },
-  { href: "#/launch", key: "launch", label: "Launch" },
-  { href: "#/lock", key: "lock", label: "Lock" },
-  { href: "#/vault", key: "vault", label: "My vault" },
-  { href: "#/how", key: "how", label: "How it works" },
+  {
+    href: "#/",
+    key: "",
+    label: "Feed",
+    icon: icon(
+      <>
+        <rect x="3" y="3" width="7" height="7" rx="2" />
+        <rect x="14" y="3" width="7" height="7" rx="2" />
+        <rect x="3" y="14" width="7" height="7" rx="2" />
+        <rect x="14" y="14" width="7" height="7" rx="2" />
+      </>,
+    ),
+  },
+  { href: "#/launch", key: "launch", label: "Launch", icon: icon(<path d="M12 5v14M5 12h14" />) },
+  {
+    href: "#/lock",
+    key: "lock",
+    label: "Lock",
+    icon: icon(
+      <>
+        <rect x="4" y="10" width="16" height="11" rx="3" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      </>,
+    ),
+  },
+  {
+    href: "#/vault",
+    key: "vault",
+    label: "My vault",
+    icon: icon(
+      <>
+        <path d="M3 7h18v12H3z" />
+        <path d="M16 13h2M3 7l3-3h12l3 3" />
+      </>,
+    ),
+  },
+  {
+    href: "#/how",
+    key: "how",
+    label: "How it works",
+    icon: icon(
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01" />
+      </>,
+    ),
+  },
 ];
 
 export function App() {
   const route = useHash();
   const [section] = route.split("/");
+  const current = section ?? "";
 
   let page: React.ReactNode;
   if (section === "launch") page = <Launch />;
@@ -41,24 +91,44 @@ export function App() {
 
   return (
     <>
+      <Ticker />
       <header className="topbar">
-        <a className="brand" href="#/">
-          <img className="brand-mark" src="/favicon.svg" alt="" width={30} height={30} />
-          Clank Vault
-        </a>
-        <nav>
-          {NAV.map((n) => (
-            <a key={n.key} href={n.href} className={(section ?? "") === n.key ? "on" : ""}>
-              {n.label}
+        <div className="wrap">
+          <a className="brand" href="#/">
+            <img src="/favicon.svg" alt="" width={34} height={34} />
+            clank vault
+          </a>
+          <nav className="nav-main" aria-label="Pages">
+            {NAV.map((n) => (
+              <a key={n.key} href={n.href} className={current === n.key ? "on" : ""} aria-current={current === n.key ? "page" : undefined}>
+                {n.label}
+              </a>
+            ))}
+          </nav>
+          <div className="top-right">
+            <a className="btn hide-sm" href="#/launch">
+              Launch a coin
             </a>
-          ))}
-        </nav>
-        <ConnectButton compact />
+            <ConnectButton compact />
+          </div>
+        </div>
       </header>
-      <main key={section}>{page}</main>
+      <nav className="nav-tabs" aria-label="Pages">
+        {NAV.map((n) => (
+          <a key={n.key} href={n.href} className={current === n.key ? "on" : ""} aria-current={current === n.key ? "page" : undefined}>
+            {n.icon}
+            {n.key === "vault" ? "Vault" : n.key === "how" ? "How" : n.label}
+          </a>
+        ))}
+      </nav>
+      <main className="wrap" key={current}>
+        {page}
+      </main>
       <footer className="footer">
-        <span>Clank Vault · {appChain.name}</span>
-        <span>Tokens launch on Clanker v5 · No admin keys · 0% vault fee</span>
+        <div className="wrap">
+          <span>clank vault · {appChain.name} · built on Clanker v5</span>
+          <span>No admin keys · 0% vault fee · Not audited</span>
+        </div>
       </footer>
     </>
   );
