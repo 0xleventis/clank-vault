@@ -76,9 +76,10 @@ export function Home() {
             <em>Keep the dividends.</em>
           </h1>
           <p>
-            Clanker v5 coins pay holders on every trade. Other lockers keep that money stuck. Clank Vault pays it out
-            to whoever locked, in ETH, any time.
+            Lock your Clanker/Base tokens with holders rewards configured and still earn holder’s rewards dividends from
+            the locked supply on base.
           </p>
+          <p>Other vaults won’t let you claim those rewards.</p>
         </div>
         <div className="row">
           <a className="btn btn-primary btn-lg" href="#/launch">
