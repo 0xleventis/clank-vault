@@ -101,37 +101,6 @@ export function Home() {
         </figure>
       </section>
 
-      <section className="hero">
-        <h1>
-          Lock your bags.{" "}
-          <span className="l2">
-            Keep the{" "}
-            <span className="u">
-              dividends.
-              <svg viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden>
-                <path d="M4 18 C 80 4, 160 28, 240 14 S 360 6, 396 16" />
-              </svg>
-            </span>
-          </span>
-        </h1>
-        <div className="st st-lock" aria-hidden>
-          <svg width="40" height="46" viewBox="0 0 16 18">
-            <rect x="1" y="7" width="14" height="10" rx="3" fill="#fff" />
-            <path d="M4 7V5a4 4 0 0 1 8 0v2" fill="none" stroke="#fff" strokeWidth="2.2" />
-            <circle cx="8" cy="12" r="1.6" fill="#2457ff" />
-          </svg>
-        </div>
-        <div className="st st-eth" aria-hidden>
-          Ξ
-        </div>
-        <div className="st st-fee" aria-hidden>
-          0% fee<small>dividends are yours</small>
-        </div>
-        <div className="st st-stamp" aria-hidden>
-          Built on <b>Clanker v5</b> · Base
-        </div>
-      </section>
-
       <TokenAddress />
 
       <div className="bands" aria-hidden>
