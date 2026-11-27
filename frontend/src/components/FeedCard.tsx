@@ -14,13 +14,25 @@ export type FeedCardProps = {
   ready: string;
   href?: string;
   example?: boolean;
+  /** Starburst sticker on the card: the newest lock, or the top earner. */
+  badge?: "new" | "hot";
 };
+
+const BURST = "30,1 36,12 48,7 46,20 59,22 50,31 58,42 45,43 46,56 34,50 30,59 25,50 13,56 14,43 2,42 10,31 1,22 14,20 12,7 24,12";
 
 /** A coin in the lock feed. Also used as the live preview on the Launch page. */
 export function FeedCard(p: FeedCardProps) {
   const body = (
     <>
-      <Avatar image={p.image} symbol={p.symbol} size={76} />
+      {p.badge && (
+        <span className={`burst ${p.badge}`}>
+          <svg viewBox="0 0 60 60" aria-hidden>
+            <polygon points={BURST} />
+          </svg>
+          <span>{p.badge === "new" ? "New" : "Hot"}</span>
+        </span>
+      )}
+      <Avatar image={p.image} symbol={p.symbol} size={70} />
       <div>
         <div className="lc-top">
           <div>

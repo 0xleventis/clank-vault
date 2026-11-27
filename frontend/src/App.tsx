@@ -129,9 +129,14 @@ export function App() {
       </main>
       <footer className="footer">
         <div className="wrap">
-          <span>clank vault · {appChain.name} · built on Clanker v5</span>
-          <TokenAddress compact />
-          <span>0% vault fee</span>
+          <div className="foot-big" aria-hidden>
+            Lock. <span>Earn.</span> Repeat.
+          </div>
+          <div className="foot-row">
+            <span>clank vault · {appChain.name} · built on Clanker v5</span>
+            <TokenAddress compact />
+            <span>0% vault fee</span>
+          </div>
         </div>
       </footer>
     </>
