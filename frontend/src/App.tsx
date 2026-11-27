@@ -131,7 +131,7 @@ export function App() {
         <div className="wrap">
           <span>clank vault · {appChain.name} · built on Clanker v5</span>
           <TokenAddress compact />
-          <span>No admin keys · 0% vault fee · Not audited</span>
+          <span>No admin keys · 0% vault fee</span>
         </div>
       </footer>
     </>
