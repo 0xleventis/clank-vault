@@ -313,23 +313,24 @@ export function Home() {
       </div>
 
       <section className="closer">
-        <span className="ghost" aria-hidden>
-          LOCK
-        </span>
         <div>
           <h2>
             Got a Clanker coin? <span>Lock it.</span>
           </h2>
           <p>Your locked supply keeps earning holder rewards. Claim them in ETH whenever you like.</p>
+          <div className="cta">
+            <a className="btn btn-lime btn-lg" href="#/lock">
+              Lock a coin
+            </a>
+            <a className="btn btn-lg" href="#/launch">
+              Launch a coin
+            </a>
+          </div>
         </div>
-        <div className="cta">
-          <a className="btn btn-lime btn-lg" href="#/lock">
-            Lock a coin
-          </a>
-          <a className="btn btn-lg" href="#/launch">
-            Launch a coin
-          </a>
-        </div>
+        <figure className="robot">
+          <img src="/clanker-robot.webp" alt="The Clanker robot waving" width={410} height={460} loading="lazy" />
+          <figcaption className="bubble">gm, lockers 👋</figcaption>
+        </figure>
       </section>
     </div>
   );

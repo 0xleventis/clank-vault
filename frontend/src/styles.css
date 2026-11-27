@@ -1227,24 +1227,23 @@ main {
   }
 }
 
-/* closing call to action */
+/* closing call to action, with the Clanker robot sticker */
 .closer {
-  margin-top: 40px;
+  margin-top: 70px;
   position: relative;
-  padding: 56px 40px;
+  padding: 50px 40px;
   background: var(--blue);
   color: #fff;
   border: 3px solid var(--ink);
   border-radius: 30px;
   box-shadow: 8px 8px 0 var(--ink);
-  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 30px;
   align-items: center;
 }
 .closer > * {
-  position: relative;
+  min-width: 0;
 }
 .closer h2 {
   font-size: clamp(52px, 8vw, 110px);
@@ -1260,23 +1259,76 @@ main {
   max-width: 32em;
 }
 .closer .cta {
-  flex-direction: column;
+  margin-top: 24px;
 }
-.closer .ghost {
+.robot {
+  position: relative;
+  margin: -110px 10px -30px 0;
+  width: 260px;
+  padding: 10px;
+  background: #fdf3e9;
+  border: 3px solid var(--ink);
+  border-radius: 26px;
+  box-shadow: 6px 6px 0 var(--ink);
+  transform: rotate(4deg);
+  transition: transform 0.2s;
+}
+.robot:hover {
+  transform: rotate(-2deg) translateY(-6px);
+}
+.robot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+}
+.bubble {
   position: absolute;
-  right: -40px;
-  bottom: -70px;
-  font: 400 260px/1 var(--display);
-  color: rgba(255, 255, 255, 0.07);
-  pointer-events: none;
+  top: -22px;
+  left: -46px;
+  padding: 8px 14px;
+  background: var(--card);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font: 800 15px var(--sans);
+  white-space: nowrap;
+  transform: rotate(-8deg);
+  animation: bubble 3s ease-in-out infinite;
 }
-@media (max-width: 760px) {
+.bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -11px;
+  right: 22px;
+  width: 16px;
+  height: 16px;
+  background: var(--card);
+  border-right: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  transform: rotate(45deg);
+}
+@keyframes bubble {
+  50% {
+    transform: rotate(-4deg) translateY(-4px);
+  }
+}
+@media (max-width: 860px) {
   .closer {
     grid-template-columns: 1fr;
     padding: 34px 22px;
+    margin-top: 140px;
   }
-  .closer .cta {
-    flex-direction: row;
+  .robot {
+    order: -1;
+    justify-self: center;
+    width: 190px;
+    margin: -130px 0 0;
+  }
+  .bubble {
+    left: auto;
+    right: -30px;
   }
 }
 
