@@ -38,9 +38,13 @@ body {
   font: 15px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
+html,
+body {
+  /* clip, not hidden: stops sideways scrolling on iOS Safari without breaking sticky headers */
+  overflow-x: clip;
+}
 body {
   min-height: 100vh;
-  overflow-x: hidden;
 }
 a {
   color: inherit;
@@ -587,7 +591,7 @@ main {
 }
 .lc {
   display: grid;
-  grid-template-columns: 76px 1fr;
+  grid-template-columns: 76px minmax(0, 1fr);
   gap: 14px;
   padding: 14px;
   border-radius: 16px;
@@ -668,11 +672,15 @@ a.lc:hover {
 }
 .lc-money {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 8px;
+  gap: 2px 8px;
   margin-top: 10px;
+}
+.lc-money > span {
   white-space: nowrap;
+  min-width: 0;
 }
 .lc-money .paid {
   font: 700 15px var(--mono);
