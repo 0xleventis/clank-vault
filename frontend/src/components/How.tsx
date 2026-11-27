@@ -73,14 +73,6 @@ export function How() {
             page shows it before you sign.
           </p>
         </details>
-        <details>
-          <summary>What can go wrong?</summary>
-          <p>
-            Clanker's dividend admin can exclude or redirect an address. If that happened to the vault, new dividends
-            would stop, but locked coins would be untouched. Smart contracts can have bugs: the vault is tested against
-            live Clanker contracts on a Base fork, but it hasn't been audited.
-          </p>
-        </details>
       </div>
     </div>
   );
