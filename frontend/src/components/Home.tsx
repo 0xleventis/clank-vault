@@ -76,6 +76,31 @@ export function Home() {
 
   return (
     <div className="page">
+      <section className="closer promo">
+        <div>
+          <h2>
+            Got a Clanker coin? <span>Lock it.</span>
+          </h2>
+          <p>
+            Lock your Clanker/Base tokens with holders rewards configured and still earn holder’s rewards dividends from
+            the locked supply on base.
+          </p>
+          <p className="promo-strong">Other vaults won’t let you claim those rewards.</p>
+          <div className="cta">
+            <a className="btn btn-lime btn-lg" href="#/lock">
+              Lock a coin
+            </a>
+            <a className="btn btn-lg" href="#/launch">
+              Launch a coin
+            </a>
+          </div>
+        </div>
+        <figure className="robot">
+          <img src="/clanker-robot.webp" alt="The Clanker robot waving" width={410} height={460}/>
+          <figcaption className="bubble">gm, lockers 👋</figcaption>
+        </figure>
+      </section>
+
       <section className="hero">
         <h1>
           Lock your bags.{" "}
@@ -104,23 +129,6 @@ export function Home() {
         </div>
         <div className="st st-stamp" aria-hidden>
           Built on <b>Clanker v5</b> · Base
-        </div>
-        <div className="hero-row">
-          <div>
-            <p className="lead">
-              Lock your Clanker/Base tokens with holders rewards configured and still earn holder’s rewards dividends
-              from the locked supply on base.
-            </p>
-            <p className="callout">Other vaults won’t let you claim those rewards.</p>
-          </div>
-          <div className="cta">
-            <a className="btn btn-primary btn-lg" href="#/launch">
-              Launch a coin →
-            </a>
-            <a className="btn btn-lg" href="#/lock">
-              Lock a coin
-            </a>
-          </div>
         </div>
       </section>
 
@@ -311,27 +319,6 @@ export function Home() {
           <p>Every trade pays the vault. Your cut is claimable whenever you want.</p>
         </div>
       </div>
-
-      <section className="closer">
-        <div>
-          <h2>
-            Got a Clanker coin? <span>Lock it.</span>
-          </h2>
-          <p>Your locked supply keeps earning holder rewards. Claim them in ETH whenever you like.</p>
-          <div className="cta">
-            <a className="btn btn-lime btn-lg" href="#/lock">
-              Lock a coin
-            </a>
-            <a className="btn btn-lg" href="#/launch">
-              Launch a coin
-            </a>
-          </div>
-        </div>
-        <figure className="robot">
-          <img src="/clanker-robot.webp" alt="The Clanker robot waving" width={410} height={460} loading="lazy" />
-          <figcaption className="bubble">gm, lockers 👋</figcaption>
-        </figure>
-      </section>
     </div>
   );
 }
