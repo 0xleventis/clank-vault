@@ -174,6 +174,14 @@ export function Home() {
         )}
       </div>
 
+      <a className="sk-banner" href="#/stuck">
+        <span className="sk-banner-tag">New</span>
+        <span>
+          <b>Locked somewhere else?</b> See how much ETH your locker can't claim.
+        </span>
+        <span className="sk-banner-go">Check a coin →</span>
+      </a>
+
       <div className="sec">
         <h2>
           Fresh <span className="hl">locks</span>

@@ -9,6 +9,7 @@ import { How } from "./components/How";
 import { Ticker } from "./components/Ticker";
 import { TokenAddress } from "./components/TokenAddress";
 import { VaultPage } from "./components/VaultPage";
+import { StuckChecker } from "./components/StuckChecker";
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -67,6 +68,13 @@ const NAV = [
     ),
   },
   {
+    href: "#/stuck",
+    key: "stuck",
+    label: "Stuck ETH",
+    tab: false,
+    icon: null,
+  },
+  {
     href: "#/how",
     key: "how",
     label: "How it works",
@@ -90,6 +98,7 @@ export function App() {
   else if (section === "vault") page = <MyVault />;
   else if (section === "how") page = <How />;
   else if (section === "v") page = <VaultPage rawId={param} />;
+  else if (section === "stuck") page = <StuckChecker />;
   else page = <Home />;
 
   return (
@@ -117,7 +126,7 @@ export function App() {
         </div>
       </header>
       <nav className="nav-tabs" aria-label="Pages">
-        {NAV.map((n) => (
+        {NAV.filter((n) => n.tab !== false).map((n) => (
           <a key={n.key} href={n.href} className={current === n.key ? "on" : ""} aria-current={current === n.key ? "page" : undefined}>
             {n.icon}
             {n.key === "vault" ? "Vault" : n.key === "how" ? "How" : n.label}

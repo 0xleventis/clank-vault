@@ -1997,3 +1997,199 @@ details.adv > div {
     margin-top: 118px;
   }
 }
+
+/* ---------------------------------------------------------------- stuck ETH checker (#/stuck) */
+.sk-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--lime);
+  border: 3px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  font-size: 16px;
+  transition: transform 0.15s;
+}
+.sk-banner:hover {
+  transform: translate(-2px, -2px) rotate(-0.4deg);
+}
+.sk-banner > span:nth-child(2) {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.sk-banner-tag {
+  font: 400 15px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: var(--ink);
+  color: var(--lime);
+  border-radius: 8px;
+  padding: 3px 9px;
+}
+.sk-banner-go {
+  font-weight: 900;
+  white-space: nowrap;
+}
+.sk-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 16px;
+  align-items: start;
+}
+.sk-form .input {
+  font-size: 13.5px;
+}
+@media (max-width: 760px) {
+  .sk-form {
+    grid-template-columns: 1fr;
+  }
+}
+.sk-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.sk-foot .hint {
+  flex: 1 1 280px;
+}
+.sk-coin {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+}
+.sk-coin h2 {
+  font-size: clamp(36px, 5vw, 56px);
+}
+@media (max-width: 640px) {
+  .sk-coin {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .sk-coin .row {
+    grid-column: 1 / -1;
+  }
+}
+.sk-list {
+  display: grid;
+  gap: 16px;
+}
+.sk-row {
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 3px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  display: grid;
+  gap: 12px;
+}
+.sk-row.is-stuck {
+  box-shadow: 5px 5px 0 #ff5a1f;
+}
+.sk-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+.sk-head .hint {
+  display: block;
+}
+.sk-addr {
+  font-size: 15px;
+  font-weight: 700;
+}
+.sk-addr:hover {
+  color: var(--blue);
+}
+.sk-tag {
+  flex: none;
+  font: 400 15px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 3px 10px;
+  border-radius: 99px;
+  border: 2px solid var(--ink);
+  background: var(--blue-soft);
+}
+.sk-tag.is-stuck {
+  background: #ff5a1f;
+  color: #fff;
+}
+.sk-tag.is-claimable,
+.sk-tag.is-vault {
+  background: var(--lime);
+}
+.sk-tag.is-excluded,
+.sk-tag.is-idle {
+  background: var(--card-2);
+  color: var(--muted);
+}
+.sk-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.sk-nums div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card-2);
+  border: 2px solid var(--line);
+  min-width: 0;
+}
+.sk-row.is-stuck .sk-nums div:first-child {
+  background: #ffe6dc;
+  border-color: #ff5a1f;
+}
+.sk-nums span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.sk-nums b {
+  font: 700 15px var(--mono);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .sk-nums {
+    gap: 6px;
+  }
+  .sk-nums div {
+    padding: 8px;
+  }
+  .sk-nums span {
+    font-size: 11px;
+  }
+  .sk-nums b {
+    font-size: 12.5px;
+  }
+}
+.sk-cta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 30px;
+  border-radius: 26px;
+  background: var(--blue);
+  color: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.sk-cta h2 {
+  font-size: clamp(40px, 6vw, 72px);
+}
+.sk-cta h2 span {
+  color: var(--lime);
+}
+.sk-cta p {
+  margin-top: 8px;
+  color: #dfe7ff;
+  font-weight: 600;
+}

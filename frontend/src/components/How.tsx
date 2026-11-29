@@ -29,6 +29,14 @@ export function How() {
         </div>
       </div>
 
+      <a className="sk-banner" href="#/stuck">
+        <span className="sk-banner-tag">Tool</span>
+        <span>
+          <b>Supply already locked elsewhere?</b> Check how much of its dividends are stuck.
+        </span>
+        <span className="sk-banner-go">Open the checker →</span>
+      </a>
+
       <div className="faq">
         <details open>
           <summary>Can anyone pull my coins early?</summary>

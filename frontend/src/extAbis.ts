@@ -32,4 +32,6 @@ export const dividendAbi = parseAbi([
   "function excludedFromDividends(address holder) view returns (bool)",
   "function withdrawableDividendOf(address holder) view returns (uint256)",
   "function withdrawnDividends(address holder) view returns (uint256)",
+  "function accumulativeDividendOf(address holder) view returns (uint256)",
+  "function receiverOf(address holder) view returns (address)",
 ]);
