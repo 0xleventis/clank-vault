@@ -107,7 +107,7 @@ export function App() {
       <header className="topbar">
         <div className="wrap">
           <a className="brand" href="#/">
-            <img src="/favicon.svg" alt="" width={34} height={34} />
+            <img src="/favicon.svg?v=2" alt="" width={34} height={34} />
             clank vault
           </a>
           <nav className="nav-main" aria-label="Pages">
