@@ -10,29 +10,36 @@ import { compactTokens, shortAddress } from "../lib/format";
 import { Avatar } from "./Avatar";
 
 const WETH = "0x4200000000000000000000000000000000000006";
-const MAX_HOLDERS = 8;
+/** Manually added addresses, and contracts taken from the top-holders list. */
+const MAX_MANUAL = 8;
+const MAX_FOUND = 20;
+const BLOCKSCOUT = "https://base.blockscout.com/api/v2";
 
 type Status = "stuck" | "claimable" | "collects" | "vault" | "excluded" | "redirected" | "idle";
 const STATUS: Record<Status, { label: string; text: string }> = {
   stuck: {
     label: "Stuck",
-    text: "Built up under a contract. Unless this contract can claim from Clanker itself, nobody can collect it.",
+    text: "Built up under a contract that has never collected. Unless it can claim from Clanker itself, nobody can.",
   },
   claimable: { label: "Unclaimed", text: "A regular wallet. Its owner can still claim this." },
-  collects: { label: "Collecting", text: "This contract has collected its dividends, so it can claim from Clanker." },
+  collects: { label: "Collecting", text: "This address has collected dividends before, so it can claim from Clanker." },
   vault: { label: "Clank Vault", text: "Clank Vault collects this and pays it to its lockers." },
   excluded: { label: "Excluded", text: "Clanker has excluded this address from dividends, so it earns nothing." },
   redirected: { label: "Redirected", text: "Clanker sends this address's dividends to another address." },
   idle: { label: "Not earning", text: "Nothing has built up here yet: it may hold less than the dividend minimum." },
 };
+/** Statuses worth showing up front; the rest fold under "Show other contracts". */
+const NOTABLE: Status[] = ["stuck", "claimable", "redirected", "vault", "collects"];
 
-/** Reads the shareable query in the hash: #/stuck?token=0x…&h=0x…,0x… */
+type Candidate = { address: Address; name?: string; isContract?: boolean; source: "holders" | "manual" | "vault" };
+
+/** Reads the shareable query in the hash: #/stuck?token=0x…&h=0x…,0x… (h is optional). */
 function initial() {
   const q = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
-  return { token: q.get("token") ?? "", holders: (q.get("h") ?? "").split(",").filter(Boolean).join("\n") };
+  return { token: q.get("token") ?? "", manual: (q.get("h") ?? "").split(",").filter(Boolean).join("\n") };
 }
 
-function parseHolders(text: string) {
+function parseAddresses(text: string) {
   const parts = text.split(/[\s,]+/).map((p) => p.trim()).filter(Boolean);
   const good: Address[] = [];
   const bad: string[] = [];
@@ -42,32 +49,34 @@ function parseHolders(text: string) {
       if (!good.includes(a)) good.push(a);
     } else bad.push(p);
   }
-  return { good: good.slice(0, MAX_HOLDERS), bad, tooMany: good.length > MAX_HOLDERS };
+  return { good: good.slice(0, MAX_MANUAL), bad, tooMany: good.length > MAX_MANUAL };
 }
 
-/** #/stuck: how much of a coin's holder dividends sit uncollected under the addresses you name. */
+/** #/stuck: how much of a coin's holder dividends sit uncollected under the contracts that hold it. */
 export function StuckChecker() {
   const start = useMemo(initial, []);
   const [tokenText, setTokenText] = useState(start.token);
-  const [holdersText, setHoldersText] = useState(start.holders);
-  const [query, setQuery] = useState(() => {
-    const h = parseHolders(start.holders);
-    return isAddress(start.token, { strict: false }) && h.good.length ? { token: getAddress(start.token), holders: h.good } : undefined;
-  });
+  const [manualText, setManualText] = useState(start.manual);
+  const [query, setQuery] = useState(() =>
+    isAddress(start.token, { strict: false })
+      ? { token: getAddress(start.token), manual: parseAddresses(start.manual).good }
+      : undefined,
+  );
 
-  const parsed = parseHolders(holdersText);
+  const manual = parseAddresses(manualText);
   const tokenOk = isAddress(tokenText.trim(), { strict: false });
   const problems: string[] = [];
-  if (tokenText.trim() && !tokenOk) problems.push("The coin address isn't a valid address.");
-  if (parsed.bad.length) problems.push(`Not an address: ${parsed.bad.slice(0, 2).join(", ")}${parsed.bad.length > 2 ? "…" : ""}`);
-  if (parsed.tooMany) problems.push(`Only the first ${MAX_HOLDERS} addresses are checked.`);
+  if (tokenText.trim() && !tokenOk) problems.push("That isn't a valid coin address.");
+  if (manual.bad.length) problems.push(`Not an address: ${manual.bad.slice(0, 2).join(", ")}${manual.bad.length > 2 ? "…" : ""}`);
+  if (manual.tooMany) problems.push(`Only the first ${MAX_MANUAL} extra addresses are checked.`);
 
   function check(e: React.FormEvent) {
     e.preventDefault();
-    if (!tokenOk || parsed.good.length === 0) return;
+    if (!tokenOk) return;
     const token = getAddress(tokenText.trim());
-    setQuery({ token, holders: parsed.good });
-    window.history.replaceState(null, "", `#/stuck?token=${token}&h=${parsed.good.join(",")}`);
+    setQuery({ token, manual: manual.good });
+    const h = manual.good.length ? `&h=${manual.good.join(",")}` : "";
+    window.history.replaceState(null, "", `#/stuck?token=${token}${h}`);
   }
 
   return (
@@ -78,44 +87,46 @@ export function StuckChecker() {
         </h1>
         <p>
           Clanker v5 pays holder dividends to whatever address holds the coins. When supply sits in another locker, that
-          locker is the holder, and only it can claim. See how much has built up there.
+          locker is the holder, and only it can claim. Paste a coin to see how much has built up.
         </p>
       </div>
 
       <form className="panel" onSubmit={check}>
-        <div className="sk-form">
+        <div className="sk-one">
           <label className="field">
             <span className="flabel">Coin address</span>
-            <input className="input mono" value={tokenText} onChange={(e) => setTokenText(e.target.value)} placeholder="0x…cccc" spellCheck={false} />
-          </label>
-          <label className="field">
-            <span className="flabel">Locker or holder addresses</span>
-            <textarea
+            <input
               className="input mono"
-              rows={3}
-              value={holdersText}
-              onChange={(e) => setHoldersText(e.target.value)}
-              placeholder={"0x… one per line (up to 8)"}
+              value={tokenText}
+              onChange={(e) => setTokenText(e.target.value)}
+              placeholder="0x…cccc"
               spellCheck={false}
             />
           </label>
-        </div>
-        <div className="sk-foot">
-          <span className="hint">
-            Don't know the locker's address? Open the coin's holders list on Basescan: lockers show up as contracts.
-            {tokenOk && (
-              <>
-                {" "}
-                <a className="linkish" href={`https://basescan.org/token/${getAddress(tokenText.trim())}#balances`} target="_blank" rel="noreferrer">
-                  Open holders ↗
-                </a>
-              </>
-            )}
-          </span>
-          <button className="btn btn-primary btn-lg" type="submit" disabled={!tokenOk || parsed.good.length === 0}>
+          <button className="btn btn-primary btn-lg" type="submit" disabled={!tokenOk}>
             Check
           </button>
         </div>
+        <details className="adv" open={!!start.manual}>
+          <summary>Add a locker address yourself</summary>
+          <div>
+            <label className="field">
+              <span className="flabel">Optional: extra addresses to check</span>
+              <textarea
+                className="input mono"
+                rows={3}
+                value={manualText}
+                onChange={(e) => setManualText(e.target.value)}
+                placeholder={"0x… one per line (up to 8)"}
+                spellCheck={false}
+              />
+              <span className="hint">
+                The check finds lockers among the coin's top holders. Add one here if it holds a small share, or if the
+                holders list can't load.
+              </span>
+            </label>
+          </div>
+        </details>
         {problems.map((p) => (
           <p key={p} className="note">
             {p}
@@ -124,20 +135,41 @@ export function StuckChecker() {
       </form>
 
       {query ? (
-        <Results key={`${query.token}-${query.holders.join()}`} token={query.token} holders={query.holders} />
+        <Results key={`${query.token}-${query.manual.join()}`} token={query.token} manual={query.manual} />
       ) : (
         <div className="empty">
-          <h3>Paste a coin and a locker</h3>
-          <p>The check reads Clanker's public dividend contract. No wallet needed, nothing is sent.</p>
+          <h3>Paste a coin address</h3>
+          <p>
+            The check looks through the coin's biggest holders, finds the contracts among them, and reads Clanker's public
+            dividend contract for each. No wallet needed, nothing is sent.
+          </p>
         </div>
       )}
     </div>
   );
 }
 
-function Results({ token, holders }: { token: Address; holders: Address[] }) {
+type HolderItem = { address?: { hash?: string; is_contract?: boolean; name?: string | null } };
+
+/** Top holders of `token` from Blockscout, keeping only contracts (lockers, pools, vaults). */
+async function fetchContractHolders(token: Address): Promise<Candidate[]> {
+  const res = await fetch(`${BLOCKSCOUT}/tokens/${token}/holders`);
+  if (!res.ok) throw new Error(`Holders list unavailable (${res.status})`);
+  const json = (await res.json()) as { items?: HolderItem[] };
+  const out: Candidate[] = [];
+  for (const it of json.items ?? []) {
+    const hash = it.address?.hash;
+    if (!hash || !isAddress(hash, { strict: false }) || !it.address?.is_contract) continue;
+    out.push({ address: getAddress(hash), name: it.address.name ?? undefined, isContract: true, source: "holders" });
+    if (out.length >= MAX_FOUND) break;
+  }
+  return out;
+}
+
+function Results({ token, manual }: { token: Address; manual: Address[] }) {
   const client = usePublicClient({ chainId: appChain.id });
   const share = useCopy();
+  const [showAll, setShowAll] = useState(false);
 
   const { data: coin, isLoading: coinLoading } = useReadContracts({
     allowFailure: true,
@@ -155,6 +187,30 @@ function Results({ token, holders }: { token: Address; holders: Address[] }) {
   const name = (coin?.[2]?.result as string | undefined) ?? "";
   const image = coin?.[3]?.result as string | undefined;
   const supply = coin?.[4]?.result as bigint | undefined;
+
+  const holdersQ = useQuery({
+    queryKey: ["contract-holders", token],
+    queryFn: () => fetchContractHolders(token),
+    enabled: isV5,
+    staleTime: 300_000,
+    retry: 1,
+  });
+
+  /** Everyone to check: contracts among the top holders, Clank Vault, and any manual additions. */
+  const candidates = useMemo<Candidate[]>(() => {
+    const list: Candidate[] = [];
+    const seen = new Set<string>();
+    const add = (c: Candidate) => {
+      const k = c.address.toLowerCase();
+      if (k === token.toLowerCase() || seen.has(k)) return;
+      seen.add(k);
+      list.push(c);
+    };
+    if (VAULT) add({ address: VAULT, name: "Clank Vault", isContract: true, source: "vault" });
+    manual.forEach((a) => add({ address: a, source: "manual" }));
+    (holdersQ.data ?? []).forEach(add);
+    return list;
+  }, [holdersQ.data, manual, token]);
 
   const { data: div } = useReadContracts({
     allowFailure: true,
@@ -193,54 +249,67 @@ function Results({ token, holders }: { token: Address; holders: Address[] }) {
   const { data: rows, isLoading: rowsLoading } = useReadContracts({
     allowFailure: true,
     contracts: isV5
-      ? holders.flatMap((h) => [
-          { address: token, abi: tokenAbi, functionName: "balanceOf", args: [h], chainId: appChain.id } as const,
-          { address: dividend!, abi: dividendAbi, functionName: "accumulativeDividendOf", args: [h], chainId: appChain.id } as const,
-          { address: dividend!, abi: dividendAbi, functionName: "withdrawnDividends", args: [h], chainId: appChain.id } as const,
-          { address: dividend!, abi: dividendAbi, functionName: "withdrawableDividendOf", args: [h], chainId: appChain.id } as const,
-          { address: dividend!, abi: dividendAbi, functionName: "excludedFromDividends", args: [h], chainId: appChain.id } as const,
-          { address: dividend!, abi: dividendAbi, functionName: "receiverOf", args: [h], chainId: appChain.id } as const,
+      ? candidates.flatMap((c) => [
+          { address: token, abi: tokenAbi, functionName: "balanceOf", args: [c.address], chainId: appChain.id } as const,
+          { address: dividend!, abi: dividendAbi, functionName: "accumulativeDividendOf", args: [c.address], chainId: appChain.id } as const,
+          { address: dividend!, abi: dividendAbi, functionName: "withdrawnDividends", args: [c.address], chainId: appChain.id } as const,
+          { address: dividend!, abi: dividendAbi, functionName: "withdrawableDividendOf", args: [c.address], chainId: appChain.id } as const,
+          { address: dividend!, abi: dividendAbi, functionName: "excludedFromDividends", args: [c.address], chainId: appChain.id } as const,
+          { address: dividend!, abi: dividendAbi, functionName: "receiverOf", args: [c.address], chainId: appChain.id } as const,
         ])
       : [],
-    query: { enabled: isV5 },
+    query: { enabled: isV5 && candidates.length > 0 },
   });
 
+  // Manually added addresses: find out whether each is a contract or a wallet.
+  const unknown = useMemo(() => candidates.filter((c) => c.isContract === undefined).map((c) => c.address), [candidates]);
   const { data: codes } = useQuery({
-    queryKey: ["bytecode", appChain.id, holders],
-    queryFn: () => Promise.all(holders.map((h) => client!.getCode({ address: h }).then((c) => !!c && c !== "0x"))),
-    enabled: !!client,
+    queryKey: ["bytecode", appChain.id, unknown],
+    queryFn: () => Promise.all(unknown.map((a) => client!.getCode({ address: a }).then((c) => !!c && c !== "0x"))),
+    enabled: !!client && unknown.length > 0,
     staleTime: 600_000,
   });
 
   const list = useMemo(() => {
     if (!rows) return [];
-    return holders.map((h, i) => {
-      const r = (k: number) => rows[i * 6 + k]?.result;
-      const balance = (r(0) as bigint | undefined) ?? 0n;
-      const earned = (r(1) as bigint | undefined) ?? 0n;
-      const collected = (r(2) as bigint | undefined) ?? 0n;
-      const open = (r(3) as bigint | undefined) ?? 0n;
-      const excluded = r(4) === true;
-      const receiver = r(5) as Address | undefined;
-      const isContract = codes?.[i];
-      const redirected = !!receiver && receiver !== zeroAddress && receiver.toLowerCase() !== h.toLowerCase();
-      let status: Status;
-      if (VAULT && h.toLowerCase() === VAULT.toLowerCase()) status = "vault";
-      else if (excluded) status = "excluded";
-      else if (redirected) status = "redirected";
-      else if (earned === 0n) status = "idle";
-      else if (isContract && open > 0n) status = collected > 0n ? "collects" : "stuck";
-      else if (isContract) status = "collects";
-      else status = open > 0n ? "claimable" : "collects";
-      return { h, balance, earned, collected, open, receiver, isContract, status };
-    });
-  }, [rows, codes, holders]);
+    return candidates
+      .map((c, i) => {
+        const r = (k: number) => rows[i * 6 + k]?.result;
+        const balance = (r(0) as bigint | undefined) ?? 0n;
+        const earned = (r(1) as bigint | undefined) ?? 0n;
+        const collected = (r(2) as bigint | undefined) ?? 0n;
+        const open = (r(3) as bigint | undefined) ?? 0n;
+        const excluded = r(4) === true;
+        const receiver = r(5) as Address | undefined;
+        const isContract = c.isContract ?? codes?.[unknown.indexOf(c.address)];
+        const redirected = !!receiver && receiver !== zeroAddress && receiver.toLowerCase() !== c.address.toLowerCase();
+        let status: Status;
+        if (c.source === "vault") status = "vault";
+        else if (excluded) status = "excluded";
+        else if (redirected) status = "redirected";
+        else if (earned === 0n) status = "idle";
+        else if (isContract) status = open > 0n && collected === 0n ? "stuck" : "collects";
+        else status = open > 0n ? "claimable" : "collects";
+        return { ...c, balance, earned, collected, open, receiver, isContract, status };
+      })
+      .sort((a, b) => {
+        const rank = (s: Status) => (s === "stuck" ? 0 : NOTABLE.includes(s) ? 1 : 2);
+        return rank(a.status) - rank(b.status) || (b.open > a.open ? 1 : b.open < a.open ? -1 : 0);
+      });
+  }, [rows, codes, candidates, unknown]);
 
-  const stuck = list.filter((x) => x.status === "stuck").reduce((s, x) => s + x.open, 0n);
-  const uncollected = list.reduce((s, x) => s + x.open, 0n);
-  const earnedAll = list.reduce((s, x) => s + x.earned, 0n);
+  const notable = list.filter((x) => NOTABLE.includes(x.status) || x.source === "manual");
+  const others = list.filter((x) => !notable.includes(x));
+  const stuckRows = list.filter((x) => x.status === "stuck");
+  const stuck = stuckRows.reduce((s, x) => s + x.open, 0n);
+  const lockersFound = (holdersQ.data ?? []).length;
 
-  if (coinLoading) return <div className="empty"><p>Reading the coin…</p></div>;
+  if (coinLoading)
+    return (
+      <div className="empty">
+        <p>Reading the coin…</p>
+      </div>
+    );
   if (coin?.[0]?.status !== "success")
     return (
       <div className="empty">
@@ -256,9 +325,11 @@ function Results({ token, holders }: { token: Address; holders: Address[] }) {
       </div>
     );
 
-  const shareText = stuck > 0n
-    ? `${fmt(stuck)} of $${symbol} holder dividends are stuck in a locker nobody can claim from. Check yours:`
-    : `Check how much of your coin's holder dividends are stuck in a locker:`;
+  const busy = holdersQ.isLoading || rowsLoading;
+  const shareText =
+    stuck > 0n
+      ? `${fmt(stuck)} of $${symbol} holder dividends are stuck in a locker nobody can claim from. Check any Clanker coin:`
+      : `Check how much of a Clanker coin's holder dividends are stuck in lockers:`;
   const link = window.location.href;
 
   return (
@@ -276,7 +347,12 @@ function Results({ token, holders }: { token: Address; holders: Address[] }) {
           <button type="button" className="btn btn-sm" onClick={() => share.copy(link)}>
             {share.copied ? "Link copied ✓" : "Copy link"}
           </button>
-          <a className="btn btn-sm" href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(link)}`} target="_blank" rel="noreferrer">
+          <a
+            className="btn btn-sm"
+            href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(link)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
             Share on X
           </a>
         </div>
@@ -285,58 +361,52 @@ function Results({ token, holders }: { token: Address; holders: Address[] }) {
       <div className="tiles">
         <div>
           <span>Stuck in contracts</span>
-          <b>{rowsLoading ? "…" : fmt(stuck)}</b>
+          <b>{busy ? "…" : fmt(stuck)}</b>
         </div>
         <div>
-          <span>Uncollected in total</span>
-          <b>{rowsLoading ? "…" : fmt(uncollected)}</b>
+          <span>Contracts with stuck dividends</span>
+          <b>{busy ? "…" : stuckRows.length}</b>
         </div>
         <div>
-          <span>Earned by these addresses</span>
-          <b>{rowsLoading ? "…" : fmt(earnedAll)}</b>
+          <span>Contracts checked</span>
+          <b>{busy ? "…" : list.filter((x) => x.isContract).length}</b>
         </div>
         <div>
-          <span>Addresses checked</span>
-          <b>{holders.length}</b>
+          <span>Paid in</span>
+          <b>{unit}</b>
         </div>
       </div>
 
-      <div className="sk-list">
-        {list.map((x) => (
-          <article key={x.h} className={`sk-row is-${x.status}`}>
-            <div className="sk-head">
-              <div style={{ minWidth: 0 }}>
-                <a className="mono sk-addr" href={addressUrl(x.h)} target="_blank" rel="noreferrer" title={x.h}>
-                  {shortAddress(x.h)} ↗
-                </a>
-                <span className="hint">
-                  {x.isContract === undefined ? "…" : x.isContract ? "Contract" : "Wallet"} · holds {compactTokens(x.balance)} ${symbol}
-                  {supply ? ` (${((Number(x.balance) / Number(supply)) * 100).toFixed(2)}% of supply)` : ""}
-                </span>
-              </div>
-              <span className={`sk-tag is-${x.status}`}>{STATUS[x.status].label}</span>
-            </div>
-            <div className="sk-nums">
-              <div>
-                <span>Uncollected</span>
-                <b>{fmt(x.open)}</b>
-              </div>
-              <div>
-                <span>Collected</span>
-                <b>{fmt(x.collected)}</b>
-              </div>
-              <div>
-                <span>Earned in total</span>
-                <b>{fmt(x.earned)}</b>
-              </div>
-            </div>
-            <p className="hint">
-              {STATUS[x.status].text}
-              {x.status === "redirected" && x.receiver && <> Receiver: <span className="mono">{shortAddress(x.receiver)}</span>.</>}
-            </p>
-          </article>
-        ))}
-      </div>
+      {holdersQ.isError && (
+        <p className="warn">
+          Couldn't load this coin's holders list just now, so only Clank Vault{manual.length ? " and your added addresses" : ""}{" "}
+          were checked. Add a locker's address under "Add a locker address yourself", or try again in a minute.
+        </p>
+      )}
+      {holdersQ.isSuccess && lockersFound === 0 && (
+        <p className="note">No contracts among this coin's top holders besides the ones below.</p>
+      )}
+
+      {busy ? (
+        <div className="empty">
+          <p>Finding lockers and reading their dividends…</p>
+        </div>
+      ) : (
+        <div className="sk-list">
+          {notable.map((x) => (
+            <Row key={x.address} x={x} symbol={symbol} supply={supply} fmt={fmt} />
+          ))}
+          {others.length > 0 && (
+            <>
+              <button type="button" className="btn sk-more" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+                {showAll ? "Hide" : "Show"} {others.length} other contract{others.length === 1 ? "" : "s"} (excluded or not
+                earning)
+              </button>
+              {showAll && others.map((x) => <Row key={x.address} x={x} symbol={symbol} supply={supply} fmt={fmt} />)}
+            </>
+          )}
+        </div>
+      )}
 
       <section className="sk-cta">
         <div>
@@ -351,10 +421,66 @@ function Results({ token, holders }: { token: Address; holders: Address[] }) {
       </section>
 
       <p className="hint">
-        Figures come straight from Clanker's dividend contract for this coin. "Stuck" means a contract holds uncollected
-        dividends and has never collected any. Some lockers may still be able to claim; check with the locker before
-        assuming the funds are lost.
+        Lockers are found among the coin's top holders (via Blockscout); figures come straight from Clanker's dividend
+        contract. "Stuck" means a contract holds uncollected dividends and has never collected any. Some lockers may still
+        be able to claim; check with the locker before assuming the funds are lost.
       </p>
     </>
+  );
+}
+
+type RowData = Candidate & {
+  balance: bigint;
+  earned: bigint;
+  collected: bigint;
+  open: bigint;
+  receiver?: Address;
+  isContract?: boolean;
+  status: Status;
+};
+
+function Row({ x, symbol, supply, fmt }: { x: RowData; symbol: string; supply?: bigint; fmt: (n: bigint) => string }) {
+  const kind = x.isContract === undefined ? "…" : x.isContract ? "Contract" : "Wallet";
+  const share = supply ? ` (${((Number(x.balance) / Number(supply)) * 100).toFixed(2)}% of supply)` : "";
+  return (
+    <article className={`sk-row is-${x.status}`}>
+      <div className="sk-head">
+        <div style={{ minWidth: 0 }}>
+          <a className="mono sk-addr" href={addressUrl(x.address)} target="_blank" rel="noreferrer" title={x.address}>
+            {x.name ? `${x.name} · ` : ""}
+            {shortAddress(x.address)} ↗
+          </a>
+          <span className="hint">
+            {kind} · holds {compactTokens(x.balance)} ${symbol}
+            {share}
+            {x.source === "manual" ? " · added by you" : ""}
+          </span>
+        </div>
+        <span className={`sk-tag is-${x.status}`}>{STATUS[x.status].label}</span>
+      </div>
+      <div className="sk-nums">
+        <div>
+          <span>Uncollected</span>
+          <b>{fmt(x.open)}</b>
+        </div>
+        <div>
+          <span>Collected</span>
+          <b>{fmt(x.collected)}</b>
+        </div>
+        <div>
+          <span>Earned in total</span>
+          <b>{fmt(x.earned)}</b>
+        </div>
+      </div>
+      <p className="hint">
+        {STATUS[x.status].text}
+        {x.status === "redirected" && x.receiver && (
+          <>
+            {" "}
+            Receiver: <span className="mono">{shortAddress(x.receiver)}</span>.
+          </>
+        )}
+      </p>
+    </article>
   );
 }

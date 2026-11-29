@@ -10,7 +10,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://base-rpc.publicnode.com https://base.drpc.org https://mainnet.base.org https://1rpc.io https://sepolia.base.org https://base-sepolia-rpc.publicnode.com https://*.coinbase.com wss://*.coinbase.com https://*.cbhq.net; frame-src https://keys.coinbase.com; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://base-rpc.publicnode.com https://base.drpc.org https://mainnet.base.org https://1rpc.io https://base.blockscout.com https://sepolia.base.org https://base-sepolia-rpc.publicnode.com https://*.coinbase.com wss://*.coinbase.com https://*.cbhq.net; frame-src https://keys.coinbase.com; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         },
         {
           "key": "Cross-Origin-Opener-Policy",

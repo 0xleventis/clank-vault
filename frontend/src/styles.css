@@ -2032,29 +2032,31 @@ details.adv > div {
   font-weight: 900;
   white-space: nowrap;
 }
-.sk-form {
+.sk-one {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: end;
 }
-.sk-form .input {
-  font-size: 13.5px;
+.sk-one .input {
+  font-size: 15px;
+  min-height: 54px;
 }
-@media (max-width: 760px) {
-  .sk-form {
+@media (max-width: 560px) {
+  .sk-one {
     grid-template-columns: 1fr;
   }
 }
-.sk-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
+.sk-more {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  min-height: 44px;
+  padding-block: 8px;
 }
-.sk-foot .hint {
-  flex: 1 1 280px;
+.sk-list > * {
+  min-width: 0;
 }
 .sk-coin {
   display: grid;
