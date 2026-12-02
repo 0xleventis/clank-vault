@@ -43,5 +43,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/launches.ts": {
+      "maxDuration": 30
+    }
+  }
 }

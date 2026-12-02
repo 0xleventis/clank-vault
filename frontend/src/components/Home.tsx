@@ -5,6 +5,7 @@ import { FEED_SIZE, ago, earned, progress, timeLeft, useFeedLocks, vaultHref, ty
 import { Avatar } from "./Avatar";
 import { FeedCard, type FeedCardProps } from "./FeedCard";
 import { TokenAddress } from "./TokenAddress";
+import { LaunchFeed } from "./LaunchFeed";
 
 type Sort = "new" | "earned" | "ready" | "soon";
 const SORTS: { key: Sort; label: string }[] = [
@@ -254,6 +255,8 @@ export function Home() {
           ))}
         </div>
       )}
+
+      <LaunchFeed />
 
       <div className="sec">
         <h2>
