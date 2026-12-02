@@ -57,7 +57,7 @@ Deployed 2026-11-26 and verified on Sourcify (exact match). The launcher's platf
 
 Fork-test the deployed contracts: `FORK_VAULT=0xE3e9… FORK_LAUNCHER=0x8965… BASE_RPC_URL=https://mainnet.base.org forge test --mc ClankVaultForkTest`.
 
-## Market (not yet deployed)
+## Market
 
 `ClankVaultMarket` sells locked positions for ETH. A seller lists a Clank Vault lock or a non-cancelable,
 transferable Sablier Lockup stream (v2.0 / v3.0 / v4.0) at a fixed price. A buyer pays exactly that price and gets
@@ -68,3 +68,6 @@ front-running the listing. Dividends a lock earns while it's listed go to the se
 - Tests: `test/ClankVaultMarket.t.sol` (unit), `test/ClankVaultMarketFork.t.sol` (live vault, real Sablier streams).
 - Deploy: `MARKET_TREASURY=0x... forge script script/DeployMarket.s.sol --rpc-url base --account <keystore> --broadcast`,
   then set `MARKET_BY_CHAIN` in `frontend/src/contracts.ts`.
+
+Base mainnet: ClankVaultMarket [`0x5dd9516A9c1A760f79360E63e57167656D0C9fd0`](https://basescan.org/address/0x5dd9516A9c1A760f79360E63e57167656D0C9fd0)
+(deployed 2026-12-02, Sourcify exact match). Fee recipient: `0x6bC8F35E84d8313ddD8897ddEc2bd1Cbc37Db2ce`.

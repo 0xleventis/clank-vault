@@ -188,7 +188,7 @@ function MarketSection({ lock, mine }: { lock: LockView; mine: boolean }) {
           <MyListingRow l={listing} worth={worth} />
         ) : (
           <div style={{ maxWidth: 420 }}>
-            <ListingCard l={listing} worth={worth} off={discountPct(listing.price, worth)} />
+            <ListingCard l={listing} worth={worth} off={discountPct(listing.price, worth)} prices={prices} />
           </div>
         )}
       </section>

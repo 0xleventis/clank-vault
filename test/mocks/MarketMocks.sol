@@ -11,10 +11,26 @@ import {ClankVaultMarket, ISablierLockup, LockBox} from "../../src/ClankVaultMar
 import {IClankerV5Factory} from "../../src/IClankerV5.sol";
 import {MockWETH, MockToken, MockDividend, MockFactory} from "../ClankVault.t.sol";
 
+/// An ERC-20 whose transfers out of chosen addresses can be frozen (like a paused or blocklisting token).
+contract FreezableToken is MockToken {
+    mapping(address => bool) public frozen;
+
+    constructor(string memory s) MockToken(s) {}
+
+    function freeze(address a, bool f) external {
+        frozen[a] = f;
+    }
+
+    function _update(address from, address to, uint256 value) internal override {
+        require(!frozen[from], "frozen");
+        super._update(from, to, value);
+    }
+}
+
 /// Dividends paid in an ERC-20 that isn't WETH (like a CLANKER-paired coin).
 contract MockDividendErc20 {
     MockWETH public immutable weth;
-    MockToken public immutable reward;
+    FreezableToken public immutable reward;
     address public immutable taxToken;
     mapping(address => uint256) public withdrawableDividendOf;
     mapping(address => uint256) public withdrawnDividends;
@@ -24,7 +40,7 @@ contract MockDividendErc20 {
     constructor(MockWETH weth_, address token_) {
         weth = weth_;
         taxToken = token_;
-        reward = new MockToken("RWD");
+        reward = new FreezableToken("RWD");
     }
 
     function credit(address holder, uint256 amount) external {

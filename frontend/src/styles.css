@@ -2311,3 +2311,13 @@ details.adv > div {
     flex: 1 1 140px;
   }
 }
+.mk-warn {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: #fff3d6;
+  color: var(--amber);
+  font-size: 13px;
+  font-weight: 600;
+}

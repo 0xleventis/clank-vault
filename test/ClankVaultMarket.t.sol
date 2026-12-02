@@ -8,7 +8,7 @@ import {ClankVault} from "../src/ClankVault.sol";
 import {ClankVaultMarket, ISablierLockup} from "../src/ClankVaultMarket.sol";
 import {IClankerV5Factory} from "../src/IClankerV5.sol";
 import {MockWETH, MockToken, MockDividend, MockFactory} from "./ClankVault.t.sol";
-import {MockDividendErc20, MockSablier} from "./mocks/MarketMocks.sol";
+import {MockDividendErc20, MockSablier, FreezableToken} from "./mocks/MarketMocks.sol";
 
 /// A seller contract that burns all gas it's sent with ETH (tries to block purchases).
 contract GasBurner {
@@ -368,6 +368,107 @@ contract ClankVaultMarketTest is Test {
         assertEq(ids[0], b);
         assertEq(market.listingCount(), 3);
         assertEq(market.openListings(5, 10).length, 0);
+    }
+
+    // ------------------------------------------------------------------ security review fixes
+
+    function test_emptyLockCannotBeListed() public {
+        vm.prank(alice);
+        uint256 lockId = vault.lock(address(token), 100e18, alice, uint64(block.timestamp) + 1 days, false);
+        vm.warp(block.timestamp + 2 days);
+        vm.prank(alice);
+        vault.release(lockId, alice); // everything withdrawn: an empty lock
+        _toBox(alice, lockId);
+        vm.prank(alice);
+        vm.expectRevert(ClankVaultMarket.EmptyLock.selector);
+        market.list(address(vault), lockId, 1 ether);
+    }
+
+    function test_brokenDividendContractCannotBlockSale() public {
+        uint256 lockId = _lock(alice, token, 100e18);
+        uint256 id = _listLock(alice, lockId, 1 ether);
+        div.credit{value: 0.4 ether}(address(vault));
+        div.setFail(true); // the coin's dividend contract starts reverting
+        vm.prank(bob);
+        market.buy{value: 1 ether}(id); // still sells
+        assertEq(vault.getLock(lockId).owner, bob);
+        assertEq(treasury.balance, 0.1 ether);
+    }
+
+    function test_rewardTokenThatWontTransferCannotBlockSale() public {
+        uint256 lockId = _lock(alice, token2, 100e18);
+        uint256 id = _listLock(alice, lockId, 1 ether);
+        div2.credit(address(vault), 25e18);
+        div2.reward().freeze(address(market), true); // the market can't forward reward tokens
+        vm.prank(bob);
+        market.buy{value: 1 ether}(id);
+        assertEq(vault.getLock(lockId).owner, bob, "sale went through");
+        assertEq(vault.claimable(lockId), 25e18, "claim rolled back: dividends stayed on the lock");
+        assertEq(div2.reward().balanceOf(address(market)), 0, "nothing stuck in the market");
+    }
+
+    function test_frozenStreamTokenCannotTrapNft() public {
+        FreezableToken ft = new FreezableToken("FRZ");
+        ft.transfer(alice, 1000e18);
+        vm.startPrank(alice);
+        ft.approve(address(sab), type(uint256).max);
+        uint256 sid = sab.create(alice, IERC20(address(ft)), 1000e18, false, true);
+        sab.approve(address(market), sid);
+        uint256 id = market.list(address(sab), sid, 1 ether);
+        vm.stopPrank();
+        sab.withdraw(sid, 200e18); // tokens pushed to the market while listed
+        ft.freeze(address(market), true); // then the token blocks the market
+
+        vm.prank(bob);
+        market.buy{value: 1 ether}(id); // must not trap the NFT
+        assertEq(sab.ownerOf(sid), bob);
+        assertEq(market.tokenCredits(bob, address(ft)), 200e18, "tokens credited instead");
+
+        ft.freeze(address(market), false);
+        vm.prank(bob);
+        market.withdrawTokens(IERC20(address(ft)));
+        assertEq(ft.balanceOf(bob), 200e18);
+        vm.prank(bob);
+        vm.expectRevert(ClankVaultMarket.NothingToWithdraw.selector);
+        market.withdrawTokens(IERC20(address(ft)));
+    }
+
+    function test_frozenStreamTokenCannotBlockCancel() public {
+        FreezableToken ft = new FreezableToken("FRZ");
+        ft.transfer(alice, 1000e18);
+        vm.startPrank(alice);
+        ft.approve(address(sab), type(uint256).max);
+        uint256 sid = sab.create(alice, IERC20(address(ft)), 1000e18, false, true);
+        sab.approve(address(market), sid);
+        uint256 id = market.list(address(sab), sid, 1 ether);
+        vm.stopPrank();
+        sab.withdraw(sid, 50e18);
+        ft.freeze(address(market), true);
+        vm.prank(alice);
+        market.cancel(id);
+        assertEq(sab.ownerOf(sid), alice);
+        assertEq(market.tokenCredits(alice, address(ft)), 50e18);
+    }
+
+    function test_starvedGasCannotSlipDividendsToBuyer() public {
+        uint256 lockId = _lock(alice, token, 100e18);
+        uint256 id = _listLock(alice, lockId, 1 ether);
+        div.credit{value: 0.5 ether}(address(vault));
+        vm.prank(bob);
+        (bool ok,) = address(market).call{value: 1 ether, gas: 300_000}(abi.encodeCall(market.buy, (id)));
+        assertFalse(ok, "low-gas purchase refused");
+        assertEq(vault.getLock(lockId).owner, address(market), "still listed");
+        uint256 a0 = alice.balance;
+        vm.prank(bob);
+        market.buy{value: 1 ether}(id);
+        assertEq(alice.balance - a0, 0.5 ether + 0.9 ether, "seller got the dividends");
+    }
+
+    function test_claimAndForwardOnlyCallableBySelf() public {
+        uint256 lockId = _lock(alice, token, 100e18);
+        vm.prank(bob);
+        vm.expectRevert(ClankVaultMarket.NotSelf.selector);
+        market.claimAndForward(lockId, bob);
     }
 
     // ------------------------------------------------------------------ fuzz

@@ -5,7 +5,8 @@ import { marketAbi } from "../abis";
 import { MARKET } from "../contracts";
 import { appChain } from "../chain";
 import { compactUnits, eth, shortAddress } from "../lib/format";
-import { discountPct, usePrices, worthWei, type Prices } from "../lib/prices";
+import { discountPct, thinLiquidity, usdText, usePrices, worthWei, type Prices } from "../lib/prices";
+import { addressUrl } from "../chain";
 import { sellerGets, useOpenListings, type ListingView } from "../lib/market";
 import { ago, dateText, timeLeft } from "../lib/locks";
 import { TxStatus, WalletGate, useTx } from "../lib/tx";
@@ -133,6 +134,7 @@ export function ListingCard({
   l,
   worth,
   off,
+  prices,
 }: {
   l: ListingView;
   worth: bigint | undefined;
@@ -145,6 +147,7 @@ export function ListingCard({
   const tx = useTx();
   const now = Date.now() / 1000;
   const own = address?.toLowerCase() === l.seller.toLowerCase();
+  const thin = thinLiquidity(prices, p.token, worth);
   const buy = () =>
     tx.run(() =>
       writeContractAsync({
@@ -187,7 +190,17 @@ export function ListingCard({
         </div>
       </div>
 
+      {thin !== undefined && (
+        <p className="mk-warn">
+          Thin liquidity: the pool holds only {usdText(thin)}, so this many tokens can't be sold near that price,
+          and the price is easy to push up.
+        </p>
+      )}
+
       <div className="lc-meta">
+        <a className="mono" href={addressUrl(p.token)} target="_blank" rel="noreferrer" title={p.token}>
+          token {shortAddress(p.token)} ↗
+        </a>
         <span>{p.end <= now ? "Unlocked" : `${timeLeft(p.end).replace(/ \d+h left$/, " left")} · ${dateText(p.end)}`}</span>
         <span>{p.source}</span>
         {p.earnsEth && <span className="green">Earns ETH</span>}

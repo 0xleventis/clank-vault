@@ -62,6 +62,8 @@ contract ClankVaultMarket is ReentrancyGuard {
     uint256 public constant FEE_BPS = 1_000; // 10% of each sale
     /// @dev Enough for smart wallets (Safe, Coinbase Smart Wallet, 7702 accounts) to accept ETH; not enough to grief.
     uint256 internal constant PAYOUT_GAS = 60_000;
+    /// @dev Gas required before claiming a lock's dividends during a listing or sale (a Clanker claim uses ~200k).
+    uint256 internal constant CLAIM_GAS = 500_000;
 
     enum Status {
         None,
@@ -90,12 +92,14 @@ contract ClankVaultMarket is ReentrancyGuard {
     Listing[] internal _listings;
     EnumerableSet.UintSet internal _open;
     mapping(address => uint256) public credits; // ETH a recipient refused; claim with withdraw()
+    mapping(address => mapping(address => uint256)) public tokenCredits; // stream tokens that failed to send
 
     event Listed(uint256 indexed listingId, address indexed seller, address indexed collection, uint256 assetId, uint256 price);
     event PriceChanged(uint256 indexed listingId, uint256 price);
     event Cancelled(uint256 indexed listingId);
     event Sold(uint256 indexed listingId, address indexed buyer, uint256 price, uint256 fee);
     event Credited(address indexed to, uint256 amount);
+    event TokensCredited(address indexed to, address indexed token, uint256 amount);
 
     error UnsupportedCollection();
     error StreamNotEligible();
@@ -106,6 +110,9 @@ contract ClankVaultMarket is ReentrancyGuard {
     error NothingToWithdraw();
     error EthTransferFailed();
     error ZeroAddress();
+    error EmptyLock();
+    error LowGas();
+    error NotSelf();
 
     constructor(
         ClankVault vault_,
@@ -132,6 +139,8 @@ contract ClankVaultMarket is ReentrancyGuard {
         if (price == 0) revert ZeroPrice();
         uint128 base;
         if (collection == address(vault)) {
+            ClankVault.Lock memory lk = vault.getLock(assetId);
+            if (lk.amount <= lk.released) revert EmptyLock(); // nothing left to sell
             // Moves the lock out of the caller's box; reverts unless the caller put it there.
             _box(msg.sender).move(assetId, address(this));
             _claimVaultTo(assetId, msg.sender); // dividends earned before listing are the seller's
@@ -193,6 +202,14 @@ contract ClankVaultMarket is ReentrancyGuard {
         _send(treasury, fee);
         _send(seller, msg.value - fee);
         emit Sold(id, msg.sender, msg.value, fee);
+    }
+
+    /// @notice Retries sending tokens that couldn't be delivered with a Sablier stream (e.g. the token was paused).
+    function withdrawTokens(IERC20 token) external nonReentrant {
+        uint256 a = tokenCredits[msg.sender][address(token)];
+        if (a == 0) revert NothingToWithdraw();
+        tokenCredits[msg.sender][address(token)] = 0;
+        token.safeTransfer(msg.sender, a);
     }
 
     /// @notice ETH that couldn't be pushed to you.
@@ -263,24 +280,40 @@ contract ClankVaultMarket is ReentrancyGuard {
         uint256 out = s.getWithdrawnAmount(l.assetId) - l.baseWithdrawn;
         s.transferFrom(address(this), to, l.assetId);
         if (out != 0) {
+            // A token that refuses the transfer (paused, blocklisted) must never trap the NFT: credit it instead.
             IERC20 token = s.getUnderlyingToken(l.assetId);
             uint256 bal = token.balanceOf(address(this));
-            token.safeTransfer(to, out < bal ? out : bal);
+            uint256 amount = out < bal ? out : bal;
+            if (amount != 0 && !token.trySafeTransfer(to, amount)) {
+                tokenCredits[to][address(token)] += amount;
+                emit TokensCredited(to, address(token), amount);
+            }
         }
     }
 
-    /// @dev Claims a lock's dividends here, then forwards them: ETH with the gas cap (so a seller can't block a
-    ///      purchase by burning gas), other reward tokens by transfer. If the claim fails they stay on the lock.
+    /// @dev Pays a lock's pending dividends to `to`, best effort: if anything about it fails (a broken dividend
+    ///      contract, a reward token that won't transfer), the whole attempt is undone and the dividends simply
+    ///      stay on the lock. A sale or listing is never blocked by it.
     function _claimVaultTo(uint256 lockId, address to) internal {
+        // Enough gas that the claim can't be starved on purpose so its dividends slip to the buyer.
+        if (gasleft() < CLAIM_GAS) revert LowGas();
+        try this.claimAndForward(lockId, to) {} catch {}
+    }
+
+    /// @notice Internal step of a sale or listing; only callable by this contract.
+    /// @dev    External so a failure can be caught and rolled back as a whole. Claims the lock's dividends here,
+    ///         then forwards them: ETH with the payout gas cap, other reward tokens by transfer.
+    function claimAndForward(uint256 lockId, address to) external {
+        if (msg.sender != address(this)) revert NotSelf();
         if (vault.claimable(lockId) == 0) return;
         (, address rewardToken, bool native,,,,) = vault.pools(vault.getLock(lockId).token);
         if (native) {
             uint256 before = address(this).balance;
-            try vault.claim(lockId, address(this)) {} catch {}
+            vault.claim(lockId, address(this));
             _send(to, address(this).balance - before);
         } else {
             uint256 before = IERC20(rewardToken).balanceOf(address(this));
-            try vault.claim(lockId, address(this)) {} catch {}
+            vault.claim(lockId, address(this));
             uint256 got = IERC20(rewardToken).balanceOf(address(this)) - before;
             if (got != 0) IERC20(rewardToken).safeTransfer(to, got);
         }

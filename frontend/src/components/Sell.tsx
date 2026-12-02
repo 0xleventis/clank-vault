@@ -107,6 +107,11 @@ export function SellLockPanel({ lock }: { lock: LockView }) {
     );
   };
 
+  const rescue = () =>
+    tx.run(() =>
+      writeContractAsync({ address: MARKET!, abi: marketAbi, functionName: "rescueFromBox", args: [lock.id], chainId: appChain.id }),
+    );
+
   return (
     <section className="panel">
       <div>
@@ -117,10 +122,20 @@ export function SellLockPanel({ lock }: { lock: LockView }) {
         </p>
       </div>
       <PricePicker worth={worth} value={value} onChange={setValue} />
+      {inBox && (
+        <p className="hint" style={{ margin: 0 }}>
+          This lock is waiting in your market box (step 1 of listing). Finish listing it, or take it back.
+        </p>
+      )}
       <WalletGate>
         <button className="btn btn-primary btn-lg full" disabled={tx.busy || !box || !price || price === 0n} onClick={list}>
           {inBox ? "List for sale" : "List for sale (2 transactions)"}
         </button>
+        {inBox && (
+          <button className="btn full" disabled={tx.busy} onClick={rescue}>
+            Take it back to my wallet
+          </button>
+        )}
       </WalletGate>
       <TxStatus state={tx.state} />
     </section>

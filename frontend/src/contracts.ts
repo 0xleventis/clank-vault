@@ -41,7 +41,7 @@ export const VAULT_TOKEN_URL = `https://basescan.org/token/${VAULT_TOKEN}`;
 
 /** ClankVaultMarket: buy and sell locked positions. Undefined until deployed; VITE_MARKET overrides. */
 const MARKET_BY_CHAIN: Record<number, Address | undefined> = {
-  [base.id]: undefined,
+  [base.id]: "0x5dd9516A9c1A760f79360E63e57167656D0C9fd0",
   [baseSepolia.id]: undefined,
   [foundry.id]: undefined,
 };
