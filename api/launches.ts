@@ -34,7 +34,15 @@ export type Launch = {
   /** Unix seconds, estimated from the block number (Base makes a block every 2 seconds). */
   time: number;
 };
-type State = { nextBlock: number; launches: Launch[] };
+type State = { nextBlock: number; launches: Launch[]; /** ms; when a scan last ran */ updatedAt?: number };
+
+/**
+ * Scan at most this often, however the endpoint is called. The edge cache is keyed by the full URL, so a script
+ * adding random query strings would otherwise run a scan (RPC calls + a Blob write) on every request.
+ */
+const MIN_SCAN_INTERVAL_MS = 30_000;
+/** Last response from this warm instance, served without touching Blob or RPCs while it's fresh. */
+let memo: { at: number; body: string } | undefined;
 
 type Log = { topics: string[]; data: string; blockNumber: string; transactionHash: string; logIndex: string };
 
@@ -133,38 +141,46 @@ async function scan(state: State, started: number) {
   return { latest, done: from > latest };
 }
 
+const respond = (body: string) =>
+  new Response(body, {
+    status: 200,
+    headers: {
+      "content-type": "application/json",
+      // Cached at the edge for a minute; MIN_SCAN_INTERVAL_MS bounds the work even when the cache is bypassed.
+      "cache-control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+    },
+  });
+
 export async function GET() {
   const started = Date.now();
+  if (memo && started - memo.at < MIN_SCAN_INTERVAL_MS) return respond(memo.body);
+
   const state = await loadState();
+  const fresh = state.updatedAt !== undefined && started - state.updatedAt < MIN_SCAN_INTERVAL_MS;
   const before = state.nextBlock;
   let progress: { latest: number; done: boolean } | undefined;
   let error: string | undefined;
-  try {
-    progress = await scan(state, started);
-  } catch (e) {
-    error = e instanceof Error ? e.message : "scan failed";
-  }
-  if (state.nextBlock !== before) {
+  if (!fresh) {
     try {
-      await saveState(state);
-    } catch {
-      // Not fatal: the next run rescans from the last saved point.
+      progress = await scan(state, started);
+    } catch (e) {
+      error = e instanceof Error ? e.message : "scan failed";
+    }
+    if (state.nextBlock !== before) {
+      state.updatedAt = Date.now();
+      try {
+        await saveState(state);
+      } catch {
+        // Not fatal: the next run rescans from the last saved point.
+      }
     }
   }
-  return new Response(
-    JSON.stringify({
-      launches: state.launches,
-      scannedTo: state.nextBlock - 1,
-      complete: progress?.done ?? false,
-      ...(error && state.launches.length === 0 ? { error } : {}),
-    }),
-    {
-      status: 200,
-      headers: {
-        "content-type": "application/json",
-        // Cached at the edge: about one scan a minute however many visitors there are.
-        "cache-control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
-      },
-    },
-  );
+  const body = JSON.stringify({
+    launches: state.launches,
+    scannedTo: state.nextBlock - 1,
+    complete: fresh ? true : (progress?.done ?? false),
+    ...(error && state.launches.length === 0 ? { error } : {}),
+  });
+  memo = { at: Date.now(), body };
+  return respond(body);
 }
