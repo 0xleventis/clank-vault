@@ -20,12 +20,12 @@ export type Position = {
   name: string;
   image: string;
   decimals: number;
-  /** Tokens the buyer receives (still locked, plus anything already unlocked inside the position). */
+  /** Tokens that go with the position (still locked, plus anything already unlocked inside it). */
   amount: bigint;
   start: number;
   end: number;
   vesting: boolean;
-  /** Vault lock of a coin whose dividends are paid in ETH: keeps earning for the buyer. */
+  /** Vault lock of a coin whose dividends are paid in ETH: keeps earning for whoever holds it. */
   earnsEth: boolean;
   /** "Clank Vault" or "Sablier v4.0". */
   source: string;
@@ -33,6 +33,9 @@ export type Position = {
   href: string;
   external: boolean;
 };
+
+/** A position held in escrow by the market or the loans contract. */
+export type PositionRef = { collection: Address; assetId: bigint; baseWithdrawn: bigint };
 
 export type ListingView = {
   id: bigint;
@@ -64,44 +67,63 @@ export function useOpenListings() {
     chainId: appChain.id,
     query: { enabled: !!MARKET, refetchInterval: 20_000 },
   });
-  const { listings, isLoading } = useListings(ids);
-  return { listings, isLoading: !!MARKET && (idsLoading || isLoading) };
-}
-
-/** Listings by id, with each position resolved (vault lock or Sablier stream) and its token's details. */
-export function useListings(ids: readonly bigint[] | undefined) {
   const list = ids ?? [];
   const { data: rawData, isLoading } = useReadContracts({
     allowFailure: false,
-    contracts: list.map((id) => ({ address: MARKET!, abi: marketAbi, functionName: "getListing", args: [id], chainId: appChain.id }) as const),
+    contracts: list.map(
+      (id) => ({ address: MARKET!, abi: marketAbi, functionName: "getListing", args: [id], chainId: appChain.id }) as const,
+    ),
     query: { enabled: !!MARKET && list.length > 0, refetchInterval: 20_000 },
   });
   const raw = rawData as RawListing[] | undefined;
+  const positions = usePositions(raw);
+  const listings = useMemo<ListingView[]>(
+    () =>
+      (raw ?? []).map((r, i) => ({
+        id: list[i],
+        seller: r.seller,
+        price: r.price,
+        status: Number(r.status),
+        listedAt: Number(r.listedAt),
+        position: positions[i],
+      })),
+    [raw, list, positions],
+  );
+  return { listings, isLoading: !!MARKET && (idsLoading || (isLoading && list.length > 0)) };
+}
+
+/**
+ * Resolves escrowed positions (vault locks or Sablier streams) into coin details: token, amount, schedule, image,
+ * and whether the position keeps earning ETH. Same order as `refs`; undefined while loading.
+ */
+export function usePositions(refs: readonly PositionRef[] | undefined): (Position | undefined)[] {
+  const all = refs ?? [];
 
   // Vault locks
   const lockIds = useMemo(
-    () => (raw ?? []).filter((r) => r.collection.toLowerCase() === VAULT?.toLowerCase()).map((r) => r.assetId),
-    [raw],
+    () => all.filter((r) => r.collection.toLowerCase() === VAULT?.toLowerCase()).map((r) => r.assetId),
+    [all],
   );
   const { locks } = useLocks(lockIds.length ? lockIds : undefined);
   const lockTokens = useMemo(() => [...new Set(locks.map((l) => l.token))], [locks]);
   const { data: pools } = useReadContracts({
     allowFailure: true,
-    contracts: lockTokens.map((t) => ({ address: VAULT!, abi: vaultAbi, functionName: "pools", args: [t], chainId: appChain.id }) as const),
+    contracts: lockTokens.map(
+      (t) => ({ address: VAULT!, abi: vaultAbi, functionName: "pools", args: [t], chainId: appChain.id }) as const,
+    ),
     query: { enabled: !!VAULT && lockTokens.length > 0, staleTime: 300_000 },
   });
 
   // Sablier streams
-  const streams = useMemo(() => (raw ?? []).filter((r) => sablierByAddress(r.collection)), [raw]);
+  const streams = useMemo(() => all.filter((r) => sablierByAddress(r.collection)), [all]);
   const { data: sab } = useReadContracts({
     allowFailure: true,
-    contracts: streams.flatMap((r) => [
-      ({ address: r.collection, abi: sablierAbi, functionName: "getUnderlyingToken", args: [r.assetId], chainId: appChain.id }) as const,
-      ({ address: r.collection, abi: sablierAbi, functionName: "getDepositedAmount", args: [r.assetId], chainId: appChain.id }) as const,
-      ({ address: r.collection, abi: sablierAbi, functionName: "getRefundedAmount", args: [r.assetId], chainId: appChain.id }) as const,
-      ({ address: r.collection, abi: sablierAbi, functionName: "getStartTime", args: [r.assetId], chainId: appChain.id }) as const,
-      ({ address: r.collection, abi: sablierAbi, functionName: "getEndTime", args: [r.assetId], chainId: appChain.id }) as const,
-    ]),
+    contracts: streams.flatMap((r) =>
+      (["getUnderlyingToken", "getDepositedAmount", "getRefundedAmount", "getStartTime", "getEndTime"] as const).map(
+        (functionName) =>
+          ({ address: r.collection, abi: sablierAbi, functionName, args: [r.assetId], chainId: appChain.id }) as const,
+      ),
+    ),
     query: { enabled: streams.length > 0, refetchInterval: 60_000 },
   });
   const streamTokens = useMemo(() => {
@@ -115,16 +137,15 @@ export function useListings(ids: readonly bigint[] | undefined) {
   const { data: meta } = useReadContracts({
     allowFailure: true,
     contracts: streamTokens.flatMap((t) => [
-      ({ address: t, abi: tokenAbi, functionName: "symbol", chainId: appChain.id }) as const,
-      ({ address: t, abi: tokenAbi, functionName: "name", chainId: appChain.id }) as const,
-      ({ address: t, abi: tokenAbi, functionName: "decimals", chainId: appChain.id }) as const,
-      ({ address: t, abi: tokenAbi, functionName: "extraMetadata", args: ["image"], chainId: appChain.id }) as const,
+      { address: t, abi: tokenAbi, functionName: "symbol", chainId: appChain.id } as const,
+      { address: t, abi: tokenAbi, functionName: "name", chainId: appChain.id } as const,
+      { address: t, abi: tokenAbi, functionName: "decimals", chainId: appChain.id } as const,
+      { address: t, abi: tokenAbi, functionName: "extraMetadata", args: ["image"], chainId: appChain.id } as const,
     ]),
     query: { enabled: streamTokens.length > 0, staleTime: 300_000 },
   });
 
-  const listings = useMemo<ListingView[]>(() => {
-    if (!raw) return [];
+  return useMemo(() => {
     const nativeOf = new Map<string, boolean>();
     lockTokens.forEach((t, i) => {
       const r = pools?.[i]?.result as readonly unknown[] | undefined;
@@ -140,20 +161,12 @@ export function useListings(ids: readonly bigint[] | undefined) {
       });
     });
 
-    return list.map((id, i) => {
-      const r = raw[i];
-      const base: ListingView = {
-        id,
-        seller: r.seller,
-        price: r.price,
-        status: Number(r.status),
-        listedAt: Number(r.listedAt),
-      };
+    return all.map((r): Position | undefined => {
       const s = sablierByAddress(r.collection);
       if (!s) {
         const l = locks.find((x) => x.id === r.assetId);
-        if (!l) return base;
-        base.position = {
+        if (!l) return undefined;
+        return {
           kind: "vault",
           collection: r.collection,
           assetId: r.assetId,
@@ -171,15 +184,14 @@ export function useListings(ids: readonly bigint[] | undefined) {
           href: `#/v/${r.assetId}`,
           external: false,
         };
-        return base;
       }
       const k = streams.indexOf(r) * 5;
       const token = sab?.[k]?.result as Address | undefined;
-      if (!token) return base;
+      if (!token) return undefined;
       const deposited = (sab?.[k + 1]?.result as bigint | undefined) ?? 0n;
       const refunded = (sab?.[k + 2]?.result as bigint | undefined) ?? 0n;
       const m = metaOf.get(token.toLowerCase()) ?? { symbol: "…", name: "", decimals: 18, image: "" };
-      base.position = {
+      return {
         kind: "sablier",
         collection: r.collection,
         assetId: r.assetId,
@@ -194,11 +206,8 @@ export function useListings(ids: readonly bigint[] | undefined) {
         href: sablierUrl(s.alias, r.assetId),
         external: true,
       };
-      return base;
     });
-  }, [raw, list, locks, lockTokens, pools, streams, sab, streamTokens, meta]);
-
-  return { listings, isLoading: isLoading && list.length > 0 };
+  }, [all, locks, lockTokens, pools, streams, sab, streamTokens, meta]);
 }
 
 export const sablierUrl = (alias: string, id: bigint | number) =>

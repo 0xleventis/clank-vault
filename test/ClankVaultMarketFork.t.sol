@@ -23,7 +23,7 @@ contract ClankVaultMarketForkTest is ClankVaultForkTest {
     ClankVaultMarket market;
     address marketTreasury = makeAddr("market-treasury");
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         market = new ClankVaultMarket(vault, SABLIER_V2, SABLIER_V3, SABLIER_V4, marketTreasury);
     }

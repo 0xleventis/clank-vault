@@ -770,7 +770,8 @@ main {
   gap: 8px;
   flex-wrap: wrap;
 }
-.filters button {
+.filters button,
+.filters a {
   padding: 9px 15px;
   border-radius: 99px;
   border: 3px solid var(--ink);
@@ -780,10 +781,12 @@ main {
   cursor: pointer;
   transition: transform 0.1s;
 }
-.filters button:hover {
+.filters button:hover,
+.filters a:hover {
   transform: translateY(-2px);
 }
-.filters button.on {
+.filters button.on,
+.filters a.on {
   background: var(--ink);
   color: #fff;
 }
@@ -2320,4 +2323,26 @@ details.adv > div {
   color: var(--amber);
   font-size: 13px;
   font-weight: 600;
+}
+.filters a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.ln-terms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--card-2);
+  border: 2px solid var(--ink);
+}
+.ln-terms > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ln-terms b {
+  font-size: 16px;
+  overflow-wrap: anywhere;
 }

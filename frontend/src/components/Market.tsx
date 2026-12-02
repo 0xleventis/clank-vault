@@ -11,6 +11,7 @@ import { sellerGets, useOpenListings, type ListingView } from "../lib/market";
 import { ago, dateText, timeLeft } from "../lib/locks";
 import { TxStatus, WalletGate, useTx } from "../lib/tx";
 import { Avatar } from "./Avatar";
+import { LoansBoard } from "./Loans";
 
 type Sort = "discount" | "cheap" | "new" | "soon";
 const SORTS: { key: Sort; label: string }[] = [
@@ -22,7 +23,7 @@ const SORTS: { key: Sort; label: string }[] = [
 type Source = "all" | "vault" | "sablier";
 
 /** #/market: locked positions for sale, priced in ETH, with their discount to today's market value. */
-export function Market() {
+export function Market({ tab = "sale" }: { tab?: "sale" | "loans" }) {
   const { address } = useAccount();
   const { listings, isLoading } = useOpenListings();
   const tokens = useMemo(() => listings.flatMap((l) => (l.position ? [l.position.token] : [])), [listings]);
@@ -58,20 +59,31 @@ export function Market() {
       <div className="page-h">
         <h1>Market</h1>
         <p>
-          Buy locked bags below market price, or sell yours for ETH now instead of waiting for the unlock. Clank
-          Vault locks keep earning ETH dividends for whoever holds them.
+          Buy locked bags below market price, sell yours for ETH now, or borrow ETH against them instead of waiting
+          for the unlock. Clank Vault locks keep earning ETH dividends for whoever holds them.
         </p>
         <div className="row" style={{ gap: 8, marginTop: 6 }}>
           <a className="btn btn-primary" href="#/vault">
-            Sell a vault lock
+            Sell or borrow against a vault lock
           </a>
           <a className="btn" href="#/market/sell">
-            Sell a Sablier stream
+            Use a Sablier stream
           </a>
         </div>
       </div>
 
-      {!MARKET ? (
+      <div className="filters" role="tablist" aria-label="Market sections">
+        <a role="tab" className={tab === "sale" ? "on" : ""} aria-selected={tab === "sale"} href="#/market">
+          For sale
+        </a>
+        <a role="tab" className={tab === "loans" ? "on" : ""} aria-selected={tab === "loans"} href="#/market/loans">
+          Loans
+        </a>
+      </div>
+
+      {tab === "loans" ? (
+        <LoansBoard />
+      ) : !MARKET ? (
         <div className="empty">
           <h3>Opening soon</h3>
           <p>The market contract isn't deployed yet. Listings will appear here once it is.</p>

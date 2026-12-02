@@ -3,7 +3,7 @@ import { formatEther, parseEther, type Address } from "viem";
 import { useAccount, useReadContract, useReadContracts, useWriteContract } from "wagmi";
 import { marketAbi, vaultAbi } from "../abis";
 import { sablierAbi, tokenAbi } from "../extAbis";
-import { MARKET, SABLIER, VAULT } from "../contracts";
+import { LOANS, MARKET, SABLIER, VAULT } from "../contracts";
 import { appChain } from "../chain";
 import { compactUnits, eth } from "../lib/format";
 import { discountPct, usePrices, worthWei } from "../lib/prices";
@@ -11,6 +11,7 @@ import { parseStreamRef, sablierUrl, sellerGets } from "../lib/market";
 import { dateText, timeLeft, type LockView } from "../lib/locks";
 import { TxStatus, WalletGate, useTx } from "../lib/tx";
 import { Avatar } from "./Avatar";
+import { BorrowPanel } from "./Loans";
 
 const DISCOUNTS = [10, 25, 50, 75];
 
@@ -149,6 +150,7 @@ export function SellStream() {
   const tx = useTx();
   const [ref, setRef] = useState("");
   const [value, setValue] = useState("");
+  const [mode, setMode] = useState<"sell" | "borrow">("sell");
   const parsed = useMemo(() => parseStreamRef(ref), [ref]);
   const sab = SABLIER.find((s) => s.alias === parsed?.alias);
   const id = parsed?.id;
@@ -171,6 +173,7 @@ export function SellStream() {
       fn("getEndTime"),
       fn("getApproved"),
       fn("isApprovedForAll", [address, MARKET]),
+      fn("isApprovedForAll", [address, LOANS]),
     ],
     query: { enabled: !!col && id !== undefined },
   });
@@ -181,6 +184,7 @@ export function SellStream() {
   const amount = (v<bigint>(5) ?? 0n) - (v<bigint>(6) ?? 0n) - (v<bigint>(7) ?? 0n);
   const end = Number(v<number>(9) ?? 0);
   const approved = v<Address>(10)?.toLowerCase() === MARKET?.toLowerCase() || v<boolean>(11) === true;
+  const loansApproved = v<Address>(10)?.toLowerCase() === LOANS?.toLowerCase() || v<boolean>(12) === true;
 
   const { data: meta } = useReadContracts({
     allowFailure: true,
@@ -239,17 +243,26 @@ export function SellStream() {
         ← Market
       </a>
       <div className="page-h">
-        <h1>Sell a Sablier stream</h1>
+        <h1>Use a Sablier stream</h1>
         <p>
-          Sell a Sablier Lockup stream you hold for ETH. Only streams that can't be cancelled are accepted, so the
-          buyer can't lose the tokens.
+          Sell a Sablier Lockup stream you hold for ETH, or borrow ETH against it. Only streams that can't be
+          cancelled are accepted, so a buyer or lender can't lose the tokens.
         </p>
       </div>
 
-      {!MARKET ? (
+      <div className="filters" role="tablist" aria-label="Sell or borrow">
+        <button type="button" role="tab" className={mode === "sell" ? "on" : ""} aria-selected={mode === "sell"} onClick={() => setMode("sell")}>
+          Sell it
+        </button>
+        <button type="button" role="tab" className={mode === "borrow" ? "on" : ""} aria-selected={mode === "borrow"} onClick={() => setMode("borrow")}>
+          Borrow against it
+        </button>
+      </div>
+
+      {!(mode === "sell" ? MARKET : LOANS) ? (
         <div className="empty">
           <h3>Opening soon</h3>
-          <p>The market contract isn't deployed yet.</p>
+          <p>{mode === "sell" ? "The market" : "The loans"} contract isn't deployed yet.</p>
         </div>
       ) : (
         <section className="panel">
@@ -279,7 +292,11 @@ export function SellStream() {
             </p>
           ))}
 
-          {exists && problems.length === 0 && (
+          {exists && problems.length === 0 && mode === "borrow" && (
+            <BorrowPanel kind="sablier" collection={col!} assetId={id!} worth={worth} approved={loansApproved} onApproved={() => refetch()} />
+          )}
+
+          {exists && problems.length === 0 && mode === "sell" && (
             <>
               <PricePicker worth={worth} value={value} onChange={setValue} />
               <WalletGate>

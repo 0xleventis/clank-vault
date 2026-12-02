@@ -8,6 +8,7 @@ const out =
   "// AUTO-GENERATED from forge build output (out/). Do not edit by hand.\n// Regenerate: npm run abis (from frontend/)\n\n" +
   `export const vaultAbi = ${JSON.stringify(abi("ClankVault"))} as const;\n\n` +
   `export const launcherAbi = ${JSON.stringify(abi("ClankLauncher"))} as const;\n\n` +
-  `export const marketAbi = ${JSON.stringify(abi("ClankVaultMarket"))} as const;\n`;
+  `export const marketAbi = ${JSON.stringify(abi("ClankVaultMarket"))} as const;\n\n` +
+  `export const loansAbi = ${JSON.stringify(abi("ClankVaultLoans"))} as const;\n`;
 fs.writeFileSync(path.join(__dirname, "..", "src", "abis.ts"), out);
 console.log("wrote src/abis.ts");

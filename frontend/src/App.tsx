@@ -112,7 +112,7 @@ export function App() {
   else if (section === "how") page = <How />;
   else if (section === "v") page = <VaultPage rawId={param} />;
   else if (section === "stuck") page = <StuckChecker />;
-  else if (section === "market") page = param === "sell" ? <SellStream /> : <Market />;
+  else if (section === "market") page = param === "sell" ? <SellStream /> : <Market tab={param === "loans" ? "loans" : "sale"} />;
   else page = <Home />;
 
   return (

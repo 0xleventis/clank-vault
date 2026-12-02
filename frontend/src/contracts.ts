@@ -56,3 +56,16 @@ export const SABLIER = [
 ] as const;
 
 export const sablierByAddress = (a: string) => SABLIER.find((s) => s.address.toLowerCase() === a.toLowerCase());
+
+/** ClankVaultLoans: borrow ETH against locked positions. Undefined until deployed; VITE_LOANS overrides. */
+const LOANS_BY_CHAIN: Record<number, Address | undefined> = {
+  [base.id]: undefined,
+  [baseSepolia.id]: undefined,
+  [foundry.id]: undefined,
+};
+const loansOverride = env("VITE_LOANS");
+export const LOANS: Address | undefined = loansOverride ? getAddress(loansOverride) : LOANS_BY_CHAIN[appChain.id];
+
+/** Matches ClankVaultLoans: 1 ETH per loan until 90 days after deploy, 1–365 day terms. */
+export const LOAN_CAP_WEI = 10n ** 18n;
+export const LOAN_DAYS = { min: 1, max: 365 } as const;

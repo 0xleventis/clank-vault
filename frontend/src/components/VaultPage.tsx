@@ -1,12 +1,14 @@
 import { useMemo } from "react";
 import { useAccount, useReadContract } from "wagmi";
-import { marketAbi } from "../abis";
+import { loansAbi, marketAbi } from "../abis";
 import { addressUrl, appChain } from "../chain";
-import { DEPLOYED, MARKET, VAULT } from "../contracts";
+import { DEPLOYED, LOANS, MARKET, VAULT } from "../contracts";
 import { useOpenListings } from "../lib/market";
 import { discountPct, usePrices, worthWei } from "../lib/prices";
 import { ListingCard, MyListingRow } from "./Market";
 import { SellLockPanel } from "./Sell";
+import { BorrowPanel, LoanCard, MyLoanRow } from "./Loans";
+import { LOAN_STATUS, useLiveLoans } from "../lib/loans";
 import { useCopy } from "../lib/copy";
 import { compactTokens, eth, shortAddress } from "../lib/format";
 import { dateText, earned, progress, timeLeft, useLocks, useRecentLockIds, vaultUrl, type LockView } from "../lib/locks";
@@ -162,7 +164,7 @@ function Details({ lock }: { lock: LockView }) {
 /** For sale: the listing (buy, or manage it if it's yours). Not listed: a sell panel for the owner. */
 function MarketSection({ lock, mine }: { lock: LockView; mine: boolean }) {
   const { address } = useAccount();
-  const { data: box } = useReadContract({
+  const { data: marketBox } = useReadContract({
     address: MARKET,
     abi: marketAbi,
     functionName: "boxOf",
@@ -170,21 +172,32 @@ function MarketSection({ lock, mine }: { lock: LockView; mine: boolean }) {
     chainId: appChain.id,
     query: { enabled: !!MARKET && !!address },
   });
-  const listedHere = !!MARKET && lock.owner.toLowerCase() === MARKET.toLowerCase();
+  const { data: loansBox } = useReadContract({
+    address: LOANS,
+    abi: loansAbi,
+    functionName: "boxOf",
+    args: address ? [address] : undefined,
+    chainId: appChain.id,
+    query: { enabled: !!LOANS && !!address },
+  });
+  const owner = lock.owner.toLowerCase();
+  const listedHere = !!MARKET && owner === MARKET.toLowerCase();
+  const onLoan = !!LOANS && owner === LOANS.toLowerCase();
   const { listings } = useOpenListings();
-  const listing = listedHere
-    ? listings.find((l) => l.position?.kind === "vault" && l.position.assetId === lock.id && l.position.collection === VAULT)
-    : undefined;
-  const { data: prices } = usePrices(listing ? [lock.token] : []);
-  if (!MARKET) return null;
+  const { loans } = useLiveLoans();
+  const isThis = (p?: { kind: string; assetId: bigint; collection: string }) =>
+    p?.kind === "vault" && p.assetId === lock.id && p.collection.toLowerCase() === VAULT?.toLowerCase();
+  const listing = listedHere ? listings.find((l) => isThis(l.position)) : undefined;
+  const loan = onLoan ? loans.find((l) => isThis(l.position)) : undefined;
+  const { data: prices } = usePrices([lock.token]);
+  const worth = worthWei(prices, lock.token, lock.amount - lock.released, 18);
+  const me = address?.toLowerCase();
 
   if (listing?.position) {
-    const worth = worthWei(prices, lock.token, listing.position.amount, 18);
-    const yours = address?.toLowerCase() === listing.seller.toLowerCase();
     return (
       <section className="vp-manage">
         <h2>For sale</h2>
-        {yours ? (
+        {me === listing.seller.toLowerCase() ? (
           <MyListingRow l={listing} worth={worth} />
         ) : (
           <div style={{ maxWidth: 420 }}>
@@ -194,9 +207,32 @@ function MarketSection({ lock, mine }: { lock: LockView; mine: boolean }) {
       </section>
     );
   }
-  const inMyBox = !!box && lock.owner.toLowerCase() === box.toLowerCase();
-  if (mine || inMyBox) return <SellLockPanel lock={lock} />;
-  return null;
+  if (loan?.position) {
+    const involved = me === loan.borrower.toLowerCase() || me === loan.lender.toLowerCase();
+    return (
+      <section className="vp-manage">
+        <h2>{loan.status === LOAN_STATUS.Open ? "Collateral for a loan request" : "Collateral for a loan"}</h2>
+        {involved ? (
+          <MyLoanRow loan={loan} />
+        ) : loan.status === LOAN_STATUS.Open ? (
+          <div style={{ maxWidth: 420 }}>
+            <LoanCard loan={loan} prices={prices} />
+          </div>
+        ) : (
+          <p className="hint">On loan until {dateText(loan.deadline)}.</p>
+        )}
+      </section>
+    );
+  }
+  const inMarketBox = !!marketBox && owner === marketBox.toLowerCase();
+  const inLoansBox = !!loansBox && owner === loansBox.toLowerCase();
+  if (!mine && !inMarketBox && !inLoansBox) return null;
+  return (
+    <>
+      {(mine || inMarketBox) && <SellLockPanel lock={lock} />}
+      {(mine || inLoansBox) && <BorrowPanel kind="vault" collection={VAULT!} assetId={lock.id} worth={worth} owner={lock.owner} />}
+    </>
+  );
 }
 
 function Stat({ label, value, green }: { label: string; value: string; green?: boolean }) {
