@@ -59,7 +59,7 @@ export const sablierByAddress = (a: string) => SABLIER.find((s) => s.address.toL
 
 /** ClankVaultLoans: borrow ETH against locked positions. Undefined until deployed; VITE_LOANS overrides. */
 const LOANS_BY_CHAIN: Record<number, Address | undefined> = {
-  [base.id]: undefined,
+  [base.id]: "0x375331864DAadD64238E49749Dc500550A0F65ee",
   [baseSepolia.id]: undefined,
   [foundry.id]: undefined,
 };

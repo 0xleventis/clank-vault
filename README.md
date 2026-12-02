@@ -71,3 +71,13 @@ front-running the listing. Dividends a lock earns while it's listed go to the se
 
 Base mainnet: ClankVaultMarket [`0x5dd9516A9c1A760f79360E63e57167656D0C9fd0`](https://basescan.org/address/0x5dd9516A9c1A760f79360E63e57167656D0C9fd0)
 (deployed 2026-12-02, Sourcify exact match). Fee recipient: `0x6bC8F35E84d8313ddD8897ddEc2bd1Cbc37Db2ce`.
+
+## Loans
+
+`ClankVaultLoans`: borrow ETH against a Clank Vault lock or a non-cancelable Sablier stream, peer to peer, with no
+price feed and no liquidations. If the borrower doesn't repay by the deadline, the lender takes the collateral.
+Locks of coins that pay dividends in ETH repay themselves (`collect`). 10% of interest goes to the treasury. Loans
+are capped at 1 ETH each until 2027-03-02, then uncapped. No owner.
+
+Base mainnet: ClankVaultLoans [`0x375331864DAadD64238E49749Dc500550A0F65ee`](https://basescan.org/address/0x375331864DAadD64238E49749Dc500550A0F65ee)
+(deployed 2026-12-03, Sourcify exact match). Fee recipient: `0x6bC8F35E84d8313ddD8897ddEc2bd1Cbc37Db2ce`.
