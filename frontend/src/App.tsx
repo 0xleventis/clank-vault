@@ -10,6 +10,8 @@ import { Ticker } from "./components/Ticker";
 import { TokenAddress } from "./components/TokenAddress";
 import { VaultPage } from "./components/VaultPage";
 import { StuckChecker } from "./components/StuckChecker";
+import { Market } from "./components/Market";
+import { SellStream } from "./components/Sell";
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -57,6 +59,17 @@ const NAV = [
     ),
   },
   {
+    href: "#/market",
+    key: "market",
+    label: "Market",
+    icon: icon(
+      <>
+        <path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7z" />
+        <path d="M9 7V5a3 3 0 0 1 6 0v2" />
+      </>,
+    ),
+  },
+  {
     href: "#/vault",
     key: "vault",
     label: "My vault",
@@ -99,6 +112,7 @@ export function App() {
   else if (section === "how") page = <How />;
   else if (section === "v") page = <VaultPage rawId={param} />;
   else if (section === "stuck") page = <StuckChecker />;
+  else if (section === "market") page = param === "sell" ? <SellStream /> : <Market />;
   else page = <Home />;
 
   return (

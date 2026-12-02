@@ -47,3 +47,9 @@ export function keysText(raw: bigint, keySize: bigint): string {
 }
 
 export const pct = (n: number) => `${Number(n.toFixed(2))}%`;
+
+/** Whole tokens with any decimals, compact: 1.2M, 340K, 12. */
+export function compactUnits(raw: bigint, decimals: number): string {
+  const n = Number(formatUnits(raw, decimals));
+  return n.toLocaleString(undefined, { notation: "compact", maximumFractionDigits: 2 });
+}

@@ -1,7 +1,12 @@
 import { useMemo } from "react";
-import { useAccount } from "wagmi";
-import { addressUrl } from "../chain";
-import { DEPLOYED } from "../contracts";
+import { useAccount, useReadContract } from "wagmi";
+import { marketAbi } from "../abis";
+import { addressUrl, appChain } from "../chain";
+import { DEPLOYED, MARKET, VAULT } from "../contracts";
+import { useOpenListings } from "../lib/market";
+import { discountPct, usePrices, worthWei } from "../lib/prices";
+import { ListingCard, MyListingRow } from "./Market";
+import { SellLockPanel } from "./Sell";
 import { useCopy } from "../lib/copy";
 import { compactTokens, eth, shortAddress } from "../lib/format";
 import { dateText, earned, progress, timeLeft, useLocks, useRecentLockIds, vaultUrl, type LockView } from "../lib/locks";
@@ -148,8 +153,50 @@ function Details({ lock }: { lock: LockView }) {
           <LockRow lock={lock} />
         </section>
       )}
+
+      <MarketSection lock={lock} mine={mine} />
     </div>
   );
+}
+
+/** For sale: the listing (buy, or manage it if it's yours). Not listed: a sell panel for the owner. */
+function MarketSection({ lock, mine }: { lock: LockView; mine: boolean }) {
+  const { address } = useAccount();
+  const { data: box } = useReadContract({
+    address: MARKET,
+    abi: marketAbi,
+    functionName: "boxOf",
+    args: address ? [address] : undefined,
+    chainId: appChain.id,
+    query: { enabled: !!MARKET && !!address },
+  });
+  const listedHere = !!MARKET && lock.owner.toLowerCase() === MARKET.toLowerCase();
+  const { listings } = useOpenListings();
+  const listing = listedHere
+    ? listings.find((l) => l.position?.kind === "vault" && l.position.assetId === lock.id && l.position.collection === VAULT)
+    : undefined;
+  const { data: prices } = usePrices(listing ? [lock.token] : []);
+  if (!MARKET) return null;
+
+  if (listing?.position) {
+    const worth = worthWei(prices, lock.token, listing.position.amount, 18);
+    const yours = address?.toLowerCase() === listing.seller.toLowerCase();
+    return (
+      <section className="vp-manage">
+        <h2>For sale</h2>
+        {yours ? (
+          <MyListingRow l={listing} worth={worth} />
+        ) : (
+          <div style={{ maxWidth: 420 }}>
+            <ListingCard l={listing} worth={worth} off={discountPct(listing.price, worth)} />
+          </div>
+        )}
+      </section>
+    );
+  }
+  const inMyBox = !!box && lock.owner.toLowerCase() === box.toLowerCase();
+  if (mine || inMyBox) return <SellLockPanel lock={lock} />;
+  return null;
 }
 
 function Stat({ label, value, green }: { label: string; value: string; green?: boolean }) {

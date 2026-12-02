@@ -38,3 +38,21 @@ export const VAULT_MIN_DAYS = 1;
 /** The $VAULT token (Clanker v5 on Base mainnet). Shown on the site; not used by any contract call. */
 export const VAULT_TOKEN: Address = getAddress("0x6A744e7Bb1eB490F30783cBdD328B06f700CCCCc");
 export const VAULT_TOKEN_URL = `https://basescan.org/token/${VAULT_TOKEN}`;
+
+/** ClankVaultMarket: buy and sell locked positions. Undefined until deployed; VITE_MARKET overrides. */
+const MARKET_BY_CHAIN: Record<number, Address | undefined> = {
+  [base.id]: undefined,
+  [baseSepolia.id]: undefined,
+  [foundry.id]: undefined,
+};
+const marketOverride = env("VITE_MARKET");
+export const MARKET: Address | undefined = marketOverride ? getAddress(marketOverride) : MARKET_BY_CHAIN[appChain.id];
+
+/** Sablier Lockup contracts the market accepts (Base). `alias` is the prefix in app.sablier.com stream links. */
+export const SABLIER = [
+  { alias: "LK3", version: "v4.0", address: getAddress("0xc19a09A66887017F603E5dF420ed3Cb9a5c07C0A") },
+  { alias: "LK2", version: "v3.0", address: getAddress("0xe261b366f231b12fcb58d6bbd71e57faee82431d") },
+  { alias: "LK", version: "v2.0", address: getAddress("0xb5D78DD3276325f5FAF3106Cc4Acc56E28e0Fe3B") },
+] as const;
+
+export const sablierByAddress = (a: string) => SABLIER.find((s) => s.address.toLowerCase() === a.toLowerCase());

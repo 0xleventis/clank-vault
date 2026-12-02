@@ -86,7 +86,7 @@ contract ClankVaultForkTest is Test {
     address trader = makeAddr("clank-vault-fork-trader");
     address rando = makeAddr("clank-vault-fork-rando");
 
-    function setUp() public {
+    function setUp() public virtual {
         string memory rpc = vm.envOr("BASE_RPC_URL", string(""));
         if (bytes(rpc).length == 0) vm.skip(true);
         vm.createSelectFork(rpc);

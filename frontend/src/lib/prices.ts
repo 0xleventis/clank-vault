@@ -1,0 +1,63 @@
+import { useQuery } from "@tanstack/react-query";
+import { formatUnits, parseEther } from "viem";
+
+const WETH = "0x4200000000000000000000000000000000000006";
+const API = "https://api.dexscreener.com/tokens/v1/base/";
+
+type Pair = {
+  baseToken?: { address?: string };
+  priceUsd?: string;
+  liquidity?: { usd?: number };
+};
+
+export type Prices = {
+  /** token (lowercase) -> USD price, from its most liquid pair. */
+  usd: Map<string, number>;
+  ethUsd: number | undefined;
+};
+
+/** USD prices from DexScreener for `tokens` (and ETH), refreshed every minute. Display only: never used on-chain. */
+export function usePrices(tokens: readonly string[]) {
+  const list = [...new Set(tokens.map((t) => t.toLowerCase()))].sort();
+  return useQuery({
+    queryKey: ["prices", list.join(",")],
+    enabled: list.length > 0,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<Prices> => {
+      const all = [WETH, ...list.filter((t) => t !== WETH)];
+      const best = new Map<string, { usd: number; liq: number }>();
+      for (let i = 0; i < all.length; i += 30) {
+        const res = await fetch(API + all.slice(i, i + 30).join(","));
+        if (!res.ok) continue;
+        const pairs = (await res.json()) as Pair[];
+        for (const p of Array.isArray(pairs) ? pairs : []) {
+          const a = p.baseToken?.address?.toLowerCase();
+          const usd = Number(p.priceUsd);
+          const liq = p.liquidity?.usd ?? 0;
+          if (!a || !(usd > 0)) continue;
+          const cur = best.get(a);
+          if (!cur || liq > cur.liq) best.set(a, { usd, liq });
+        }
+      }
+      const usd = new Map<string, number>();
+      best.forEach((v, k) => usd.set(k, v.usd));
+      return { usd, ethUsd: usd.get(WETH) };
+    },
+  });
+}
+
+/** What `amount` of `token` is worth in ETH at today's price, or undefined if unknown. */
+export function worthWei(prices: Prices | undefined, token: string, amount: bigint, decimals: number) {
+  const usd = prices?.usd.get(token.toLowerCase());
+  if (!prices?.ethUsd || !usd) return undefined;
+  const eth = (Number(formatUnits(amount, decimals)) * usd) / prices.ethUsd;
+  if (!Number.isFinite(eth) || eth <= 0) return undefined;
+  return parseEther(eth.toFixed(18));
+}
+
+/** Percent below today's value, e.g. 42 for a price 42% under worth; negative if above. */
+export function discountPct(price: bigint, worth: bigint | undefined) {
+  if (!worth || worth === 0n) return undefined;
+  return Number(((worth - price) * 10_000n) / worth) / 100;
+}

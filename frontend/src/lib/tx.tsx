@@ -19,7 +19,8 @@ export function useTx() {
   const queryClient = useQueryClient();
   const [state, setState] = useState<TxState>({ status: "idle" });
 
-  async function run(send: () => Promise<Hex>, onDone?: (hash: Hex, receipt: TransactionReceipt) => void) {
+  /** Resolves true once the transaction succeeded on-chain, false if it was cancelled or failed. */
+  async function run(send: () => Promise<Hex>, onDone?: (hash: Hex, receipt: TransactionReceipt) => void): Promise<boolean> {
     setState({ status: "signing" });
     try {
       const hash = await send();
@@ -29,8 +30,10 @@ export function useTx() {
       setState({ status: "done", hash });
       await queryClient.invalidateQueries();
       onDone?.(hash, receipt);
+      return true;
     } catch (e) {
       setState({ status: "error", error: errorText(e) });
+      return false;
     }
   }
 
