@@ -67,7 +67,7 @@ export const PUBLIC_RPCS: readonly string[] =
   appChain.id === base.id
     ? ["https://base-rpc.publicnode.com", "https://base.drpc.org", "https://mainnet.base.org", "https://1rpc.io/base"]
     : appChain.id === robinhood.id
-      ? ["https://rpc.mainnet.chain.robinhood.com", "https://rpc.ordofi.network"]
+      ? ["https://rpc.mainnet.chain.robinhood.com"]
       : appChain.id === baseSepolia.id
         ? ["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com"]
         : ["http://127.0.0.1:8545"];

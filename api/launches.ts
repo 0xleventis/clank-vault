@@ -39,10 +39,10 @@ const CHAINS: Record<string, Chain> = {
   robinhood: {
     // Same deployer nonces as Base, so the same address.
     launcher: "0x89655050236898cfce71bd208e502fe1312404d8",
-    deployBlock: 0, // set once deployed; 0 = not deployed, empty feed
+    deployBlock: 129_412_166, // broadcast/DeployRobinhood.s.sol/4663/run-latest.json
     statePath: "feed/launches-robinhood.json",
     rpcEnv: "ROBINHOOD_RPC_URL",
-    publicRpcs: ["https://rpc.mainnet.chain.robinhood.com", "https://rpc.ordofi.network"],
+    publicRpcs: ["https://rpc.mainnet.chain.robinhood.com"],
     // Robinhood Chain makes blocks much faster than Base, so ranges cover less time.
     span: [500_000, 50_000],
   },

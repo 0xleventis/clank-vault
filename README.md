@@ -81,3 +81,21 @@ are capped at 1 ETH each until 2027-03-02, then uncapped. No owner.
 
 Base mainnet: ClankVaultLoans [`0x375331864DAadD64238E49749Dc500550A0F65ee`](https://basescan.org/address/0x375331864DAadD64238E49749Dc500550A0F65ee)
 (deployed 2026-12-03, Sourcify exact match). Fee recipient: `0x6bC8F35E84d8313ddD8897ddEc2bd1Cbc37Db2ce`.
+
+## Robinhood Chain
+
+Clanker v5 is live on Robinhood Chain (4663), so the same contracts run there. `script/DeployRobinhood.s.sol`
+deployed all four on 2026-12-04 from the same deployer at the same nonces, so the addresses match Base:
+
+| Contract | Address |
+| --- | --- |
+| ClankVault | [`0xE3e934f3F2b22fCe0E2246Cd8D2Ab566EFf2AFbC`](https://robinhoodchain.blockscout.com/address/0xE3e934f3F2b22fCe0E2246Cd8D2Ab566EFf2AFbC) |
+| ClankLauncher | [`0x89655050236898CFCE71Bd208e502fE1312404d8`](https://robinhoodchain.blockscout.com/address/0x89655050236898CFCE71Bd208e502fE1312404d8) |
+| ClankVaultMarket | [`0x5dd9516A9c1A760f79360E63e57167656D0C9fd0`](https://robinhoodchain.blockscout.com/address/0x5dd9516A9c1A760f79360E63e57167656D0C9fd0) |
+| ClankVaultLoans | [`0x375331864DAadD64238E49749Dc500550A0F65ee`](https://robinhoodchain.blockscout.com/address/0x375331864DAadD64238E49749Dc500550A0F65ee) |
+
+Clanker v5 factory `0xcA111dcdd2cE924c3378d6514fDCbC46217bcA16`. Robinhood Chain only has Sablier Lockup v4.0
+(`0x548129a58bC230549DF7F9e33f27E77F6779ff0f`), so the market and loans there take vault locks and v4.0 streams.
+Same fees and treasury as Base; the loan cap lifts on 2027-03-04. All four are verified on Sourcify (exact match).
+
+The site switches chains from the header (`?chain=robinhood`). Fork tests: `FORK_RPC_URL=https://rpc.mainnet.chain.robinhood.com forge test --mc ForkTest`.
