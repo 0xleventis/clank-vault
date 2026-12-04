@@ -3,7 +3,7 @@ import { getAddress, isAddress, type Address } from "viem";
 import { useReadContracts } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { tokenAbi } from "../extAbis";
-import { addressUrl, appChain, chainKey, chainName } from "../chain";
+import { addressUrl, appChain, chainKey, chainName, clankerUrl, explorerName } from "../chain";
 import { compactTokens, shortAddress } from "../lib/format";
 import { ago, vaultHref } from "../lib/locks";
 import { Avatar } from "./Avatar";
@@ -114,20 +114,31 @@ function LaunchCard({ l, symbol, name, image }: { l: Launch; symbol?: string; na
   const bought = BigInt(l.bought);
   const locked = BigInt(l.locked);
   const pct = bought > 0n ? Number((locked * 1000n) / bought) / 10 : 0;
-  const href = l.lockId !== null ? vaultHref(BigInt(l.lockId)) : addressUrl(l.token as Address);
-  const external = l.lockId === null;
+  const clanker = clankerUrl(l.token);
+  const href = clanker ?? addressUrl(l.token as Address);
+  const where = clanker ? "Clanker" : explorerName;
   return (
-    <a className="lc" href={href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+    <div className="lc lc-link">
       <Avatar image={image} symbol={sym} size={70} />
       <div>
         <div className="lc-top">
           <div>
-            <h3 className="ellipsis">{name || `$${sym}`}</h3>
+            <h3 className="ellipsis">
+              <a className="lc-main" href={href} target="_blank" rel="noreferrer" aria-label={`${name || `$${sym}`} on ${where}`}>
+                {name || `$${sym}`}
+              </a>
+            </h3>
             <span className="tk ellipsis">
               ${sym} · {shortAddress(l.token)}
             </span>
           </div>
-          <span className={`tag${locked > 0n ? " vest" : ""}`}>{locked > 0n ? "Locked" : "No lock"}</span>
+          {l.lockId !== null ? (
+            <a className="tag vest lc-lock" href={vaultHref(BigInt(l.lockId))} title="Open this lock in Clank Vault">
+              Lock #{l.lockId} →
+            </a>
+          ) : (
+            <span className="tag">No lock</span>
+          )}
         </div>
         <div className="lc-meta">
           <span>by {shortAddress(l.creator)}</span>
@@ -141,6 +152,6 @@ function LaunchCard({ l, symbol, name, image }: { l: Launch; symbol?: string; na
           <span className="lbl">{locked > 0n ? `${compactTokens(locked)} $${sym}` : bought > 0n ? "first buy, no lock" : "no first buy"}</span>
         </div>
       </div>
-    </a>
+    </div>
   );
 }

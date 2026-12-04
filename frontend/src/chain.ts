@@ -1,3 +1,4 @@
+import { getAddress } from "viem";
 import { base, baseSepolia, foundry, robinhood } from "viem/chains";
 
 /**
@@ -77,6 +78,10 @@ const EXPLORER = appChain.blockExplorers?.default.url ?? "https://basescan.org";
 export const explorerName = appChain.blockExplorers?.default.name ?? "Explorer";
 export const txUrl = (hash: string) => `${EXPLORER}/tx/${hash}`;
 export const addressUrl = (address: string) => `${EXPLORER}/address/${address}`;
+
+/** A coin's page on Clanker (clanker.world), on Base. Elsewhere there is none we can link to, so undefined. */
+export const clankerUrl = (token: string): string | undefined =>
+  appChain.id === base.id ? `https://www.clanker.world/clanker/${getAddress(token)}` : undefined;
 
 /** DexScreener's id for the chain, and its wrapped ETH (the ETH/USD reference for prices). */
 export const DEXSCREENER_CHAIN = isRobinhood ? "robinhood" : "base";
