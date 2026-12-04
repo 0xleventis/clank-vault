@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { appChain } from "./chain";
+import { chainName } from "./chain";
 import { ConnectButton } from "./components/ConnectButton";
 import { Home } from "./components/Home";
 import { Launch } from "./components/Launch";
@@ -12,6 +12,7 @@ import { VaultPage } from "./components/VaultPage";
 import { StuckChecker } from "./components/StuckChecker";
 import { Market } from "./components/Market";
 import { SellStream } from "./components/Sell";
+import { ChainSwitch } from "./components/ChainSwitch";
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -132,6 +133,7 @@ export function App() {
             ))}
           </nav>
           <div className="top-right">
+            <ChainSwitch />
             <a className="btn hide-sm" href="#/launch">
               Launch a coin
             </a>
@@ -156,7 +158,7 @@ export function App() {
             Lock. <span>Earn.</span> Repeat.
           </div>
           <div className="foot-row">
-            <span>clank vault · {appChain.name} · built on Clanker v5</span>
+            <span>clank vault · {chainName} · built on Clanker v5</span>
             <TokenAddress compact />
             <span>0% vault fee</span>
           </div>

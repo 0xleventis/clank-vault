@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { formatUnits, parseEther } from "viem";
+import { DEXSCREENER_CHAIN, WETH } from "../chain";
 
-const WETH = "0x4200000000000000000000000000000000000006";
-const API = "https://api.dexscreener.com/tokens/v1/base/";
+const API = `https://api.dexscreener.com/tokens/v1/${DEXSCREENER_CHAIN}/`;
 
 type Pair = {
   baseToken?: { address?: string };
@@ -22,7 +22,7 @@ export type Prices = {
 export function usePrices(tokens: readonly string[]) {
   const list = [...new Set(tokens.map((t) => t.toLowerCase()))].sort();
   return useQuery({
-    queryKey: ["prices", list.join(",")],
+    queryKey: ["prices", DEXSCREENER_CHAIN, list.join(",")],
     enabled: list.length > 0,
     staleTime: 60_000,
     refetchInterval: 60_000,

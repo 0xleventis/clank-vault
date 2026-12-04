@@ -4,7 +4,7 @@ import { useAccount, useReadContracts, useWriteContract } from "wagmi";
 import { vaultAbi } from "../abis";
 import { clankerFactoryAbi, dividendAbi, tokenAbi } from "../extAbis";
 import { CLANKER_V5, VAULT } from "../contracts";
-import { appChain } from "../chain";
+import { appChain, WETH } from "../chain";
 import { compactTokens } from "../lib/format";
 import { dateText, lockIdsFromReceipt, vaultHref } from "../lib/locks";
 import { TxStatus, WalletGate, useTx } from "../lib/tx";
@@ -19,7 +19,6 @@ const DURATIONS = [
   { days: 180, label: "6 months" },
   { days: 365, label: "1 year" },
 ];
-const WETH = "0x4200000000000000000000000000000000000006";
 
 /** Unlocked share over time: a step at the end for a lock, a straight ramp for a vest. */
 function Schedule({ vesting, end }: { vesting: boolean; end: number }) {

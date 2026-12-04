@@ -1,3 +1,4 @@
+import { chainName } from "../chain";
 import { useMemo, useState } from "react";
 import { DEPLOYED } from "../contracts";
 import { compactTokens, eth, shortAddress } from "../lib/format";
@@ -83,8 +84,8 @@ export function Home() {
             Got a Clanker coin? <span>Lock it.</span>
           </h2>
           <p>
-            Lock your Clanker/Base tokens with holders rewards configured and still earn holder’s rewards dividends from
-            the locked supply on base.
+            Lock your Clanker tokens with holders rewards configured on Base or Robinhood Chain and still earn holder’s
+            rewards dividends from the locked supply.
           </p>
           <p className="promo-strong">Other vaults won’t let you claim those rewards.</p>
           <div className="cta">
@@ -121,7 +122,7 @@ export function Home() {
             {DEPLOYED ? (
               <span className="live">
                 <span className="pulse" />
-                Live on Base
+                Live on {chainName}
               </span>
             ) : (
               <span className="live off">
@@ -228,7 +229,7 @@ export function Home() {
             ))}
           </div>
           <p className="hint">
-            Example cards. The vault contracts aren't deployed on Base yet; this feed fills with real locks once they
+            Example cards. The vault contracts aren't deployed on {chainName} yet; this feed fills with real locks once they
             are.
           </p>
         </>

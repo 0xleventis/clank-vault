@@ -3,7 +3,7 @@ import { getAddress, isAddress, type Address } from "viem";
 import { useReadContracts } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { tokenAbi } from "../extAbis";
-import { addressUrl, appChain } from "../chain";
+import { addressUrl, appChain, chainKey, chainName } from "../chain";
 import { compactTokens, shortAddress } from "../lib/format";
 import { ago, vaultHref } from "../lib/locks";
 import { Avatar } from "./Avatar";
@@ -27,9 +27,9 @@ const FIRST = 12;
 export function LaunchFeed() {
   const [showAll, setShowAll] = useState(false);
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["launches"],
+    queryKey: ["launches", appChain.id],
     queryFn: async (): Promise<Feed> => {
-      const res = await fetch("/api/launches");
+      const res = await fetch(`/api/launches?chain=${chainKey ?? "base"}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     },
@@ -83,7 +83,7 @@ export function LaunchFeed() {
           <h3>{data?.complete === false ? "Catching up…" : "No launches yet"}</h3>
           <p>
             {data?.complete === false
-              ? "Still reading past launches from Base. Check back in a minute."
+              ? `Still reading past launches from ${chainName}. Check back in a minute.`
               : "Be the first to launch a coin through Clank Vault."}
           </p>
           <a className="btn btn-primary" href="#/launch">

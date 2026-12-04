@@ -4,7 +4,7 @@ import { useReadContract, useReadContracts } from "wagmi";
 import { vaultAbi } from "../abis";
 import { tokenAbi } from "../extAbis";
 import { VAULT } from "../contracts";
-import { appChain } from "../chain";
+import { appChain, chainQuery } from "../chain";
 
 export type LockView = {
   id: bigint;
@@ -179,7 +179,7 @@ export const vaultHref = (id: bigint | number) => `#/v/${id.toString()}`;
 
 /** Full shareable URL for one lock. */
 export const vaultUrl = (id: bigint | number) =>
-  `${window.location.origin}${window.location.pathname}${vaultHref(id)}`;
+  `${window.location.origin}${window.location.pathname}${chainQuery}${vaultHref(id)}`;
 
 /** Lock ids created by a transaction: the vault's Locked events in its receipt. */
 export function lockIdsFromReceipt(receipt: TransactionReceipt): bigint[] {

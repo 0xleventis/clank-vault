@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useAccount, useReadContract } from "wagmi";
 import { loansAbi, marketAbi } from "../abis";
-import { addressUrl, appChain } from "../chain";
+import { addressUrl, appChain, explorerName } from "../chain";
 import { DEPLOYED, LOANS, MARKET, VAULT } from "../contracts";
 import { useOpenListings } from "../lib/market";
 import { discountPct, usePrices, worthWei } from "../lib/prices";
@@ -258,7 +258,7 @@ function Row({ label, value, href }: { label: string; value: string; href?: stri
         </button>
         {href && (
           <a className="btn btn-sm btn-ghost" href={href} target="_blank" rel="noreferrer">
-            Basescan ↗
+            {explorerName} ↗
           </a>
         )}
       </div>

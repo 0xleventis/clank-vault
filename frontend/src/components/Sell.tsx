@@ -3,8 +3,8 @@ import { formatEther, parseEther, type Address } from "viem";
 import { useAccount, useReadContract, useReadContracts, useWriteContract } from "wagmi";
 import { marketAbi, vaultAbi } from "../abis";
 import { sablierAbi, tokenAbi } from "../extAbis";
-import { LOANS, MARKET, SABLIER, VAULT } from "../contracts";
-import { appChain } from "../chain";
+import { LOANS, MARKET, SABLIER, SABLIER_VERSIONS, VAULT } from "../contracts";
+import { appChain, chainName } from "../chain";
 import { compactUnits, eth } from "../lib/format";
 import { discountPct, usePrices, worthWei } from "../lib/prices";
 import { parseStreamRef, sablierUrl, sellerGets } from "../lib/market";
@@ -204,8 +204,8 @@ export function SellStream() {
   const worth = token ? worthWei(prices, token, amount, decimals) : undefined;
 
   const problems: string[] = [];
-  if (ref && !parsed) problems.push("Paste a Sablier stream link (like app.sablier.com/vesting/stream/LK3-8453-1378) or a stream id.");
-  if (parsed && !sab) problems.push("That Sablier version isn't supported. Supported: Lockup v2.0, v3.0 and v4.0 on Base.");
+  if (ref && !parsed) problems.push(`Paste a Sablier stream link (like app.sablier.com/vesting/stream/LK3-${appChain.id}-1378) or a stream id.`);
+  if (parsed && !sab) problems.push(`That Sablier version isn't supported. Supported: Lockup ${SABLIER_VERSIONS} on ${chainName}.`);
   if (r && !exists) problems.push("No stream with that id.");
   if (exists) {
     if (v<boolean>(2)) problems.push("This stream can still be cancelled by its sender, so it can't be sold: the buyer could lose the tokens.");
@@ -268,7 +268,7 @@ export function SellStream() {
         <section className="panel">
           <label className="field">
             <span className="flabel">Stream link or id</span>
-            <input className="input" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="https://app.sablier.com/vesting/stream/LK3-8453-1378" />
+            <input className="input" value={ref} onChange={(e) => setRef(e.target.value)} placeholder={`https://app.sablier.com/vesting/stream/LK3-${appChain.id}-1378`} />
           </label>
 
           {exists && token && (

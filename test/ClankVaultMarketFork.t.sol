@@ -15,16 +15,24 @@ interface INextStream {
 /// the deployed vault's real locks, and real Sablier v2.0 / v3.0 / v4.0 streams.
 /// Run with: FORK_VAULT=0xE3e9... FORK_LAUNCHER=0x8965... BASE_RPC_URL=... forge test --mc ClankVaultMarketForkTest --mt forkMarket -vv
 contract ClankVaultMarketForkTest is ClankVaultForkTest {
-    ISablierLockup constant SABLIER_V2 = ISablierLockup(0xb5D78DD3276325f5FAF3106Cc4Acc56E28e0Fe3B);
-    ISablierLockup constant SABLIER_V3 = ISablierLockup(0xe261B366f231B12FCB58D6BbD71e57fAEE82431D);
-    ISablierLockup constant SABLIER_V4 = ISablierLockup(0xc19a09A66887017F603E5dF420ed3Cb9a5c07C0A);
-    address constant LIVE_VAULT = 0xE3e934f3F2b22fCe0E2246Cd8D2Ab566EFf2AFbC;
+    // Sablier Lockup per chain (set in setUp). Robinhood Chain only has v4.0; the others stay address(0).
+    ISablierLockup SABLIER_V2;
+    ISablierLockup SABLIER_V3;
+    ISablierLockup SABLIER_V4;
+    address constant LIVE_VAULT = 0xE3e934f3F2b22fCe0E2246Cd8D2Ab566EFf2AFbC; // Base
 
     ClankVaultMarket market;
     address marketTreasury = makeAddr("market-treasury");
 
     function setUp() public virtual override {
         super.setUp();
+        if (block.chainid == 8453) {
+            SABLIER_V2 = ISablierLockup(0xb5D78DD3276325f5FAF3106Cc4Acc56E28e0Fe3B);
+            SABLIER_V3 = ISablierLockup(0xe261B366f231B12FCB58D6BbD71e57fAEE82431D);
+            SABLIER_V4 = ISablierLockup(0xc19a09A66887017F603E5dF420ed3Cb9a5c07C0A);
+        } else {
+            SABLIER_V4 = ISablierLockup(0x548129a58bC230549DF7F9e33f27E77F6779ff0f); // Robinhood Chain
+        }
         market = new ClankVaultMarket(vault, SABLIER_V2, SABLIER_V3, SABLIER_V4, marketTreasury);
     }
 
@@ -95,6 +103,7 @@ contract ClankVaultMarketForkTest is ClankVaultForkTest {
     function test_forkMarket_sablierRejectsCancelable() public {
         ISablierLockup[3] memory all = [SABLIER_V4, SABLIER_V3, SABLIER_V2];
         for (uint256 v; v < 3; ++v) {
+            if (address(all[v]) == address(0)) continue;
             (bool found, uint256 sid) = _findStream(all[v], true);
             if (!found) continue;
             address owner = all[v].ownerOf(sid);
@@ -134,6 +143,7 @@ contract ClankVaultMarketForkTest is ClankVaultForkTest {
     /// Finds a live (not depleted, holds tokens), transferable stream with the given cancelability, owned by an
     /// address without code. Scans the newest 150 streams, then the oldest 150.
     function _findStream(ISablierLockup s, bool cancelable) internal view returns (bool, uint256) {
+        if (address(s) == address(0)) return (false, 0); // that Sablier version isn't on this chain
         uint256 next = INextStream(address(s)).nextStreamId();
         for (uint256 i; i < 300; ++i) {
             uint256 id = i < 150 ? next - 1 - i : i - 149;

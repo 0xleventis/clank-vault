@@ -73,9 +73,10 @@ contract Swapper {
 /// that locked supply earns holder dividends that lockers claim from the vault.
 /// Run with: BASE_RPC_URL=https://mainnet.base.org forge test --mc ClankVaultForkTest -vv
 contract ClankVaultForkTest is Test {
-    address constant FACTORY = 0x572e88D3cD7f23E4241EB6ceDD96667271bF09A0;
-    address constant HOOK = 0x5E320eA6278107968C119942E57d876c5F922AcC;
-    address constant ESCROW = 0x5dd237d1f716C65426CCd2FAe82B95109825FA61;
+    // Clanker v5, picked by chain in setUp: Base (8453) or Robinhood Chain (4663).
+    address FACTORY;
+    address HOOK;
+    address ESCROW;
 
     ClankVault vault;
     ClankLauncher launcher;
@@ -87,12 +88,24 @@ contract ClankVaultForkTest is Test {
     address rando = makeAddr("clank-vault-fork-rando");
 
     function setUp() public virtual {
-        string memory rpc = vm.envOr("BASE_RPC_URL", string(""));
+        // FORK_RPC_URL (any supported chain) wins over BASE_RPC_URL.
+        string memory rpc = vm.envOr("FORK_RPC_URL", vm.envOr("BASE_RPC_URL", string("")));
         if (bytes(rpc).length == 0) vm.skip(true);
         vm.createSelectFork(rpc);
+        if (block.chainid == 8453) {
+            FACTORY = 0x572e88D3cD7f23E4241EB6ceDD96667271bF09A0;
+            HOOK = 0x5E320eA6278107968C119942E57d876c5F922AcC;
+            ESCROW = 0x5dd237d1f716C65426CCd2FAe82B95109825FA61;
+        } else if (block.chainid == 4663) {
+            FACTORY = 0xcA111dcdd2cE924c3378d6514fDCbC46217bcA16;
+            HOOK = 0x565189a6780D1a50FC1792F64db8e4881119AaCC;
+            ESCROW = 0xFBB6e837A2eA96d6b4beb4788c2749Cf34A997e7;
+        } else {
+            revert("fork: unsupported chain");
+        }
         address[5] memory actors = [treasury, alice, bob, trader, rando];
         for (uint256 i; i < actors.length; ++i) {
-            require(actors[i].code.length == 0, "test actor has code on Base");
+            require(actors[i].code.length == 0, "test actor has code on the fork");
             vm.deal(actors[i], 1000 ether);
         }
         // FORK_TREASURY: run the suite against the real treasury (it may be a contract or a 7702-delegated EOA).
@@ -122,7 +135,8 @@ contract ClankVaultForkTest is Test {
 
         ClankVault.Lock memory l = vault.getLock(lockId);
         assertEq(l.owner, alice);
-        assertEq(IERC20(token).balanceOf(alice), l.amount, "50% locked, 50% to creator");
+        // The locked half rounds down, so the creator gets the odd wei.
+        assertApproxEqAbs(IERC20(token).balanceOf(alice), l.amount, 1, "50% locked, 50% to creator");
         assertEq(IERC20(token).balanceOf(address(vault)), l.amount);
         console.log("locked tokens", l.amount / 1e18);
 
@@ -322,7 +336,7 @@ contract ClankVaultForkTest is Test {
         bytes hookData;
     }
 
-    function _hops(address token) internal pure returns (Hop[] memory h) {
+    function _hops(address token) internal view returns (Hop[] memory h) {
         h = new Hop[](1);
         h[0] = Hop(2, address(0), token, address(0), 0, 200, HOOK, "");
     }

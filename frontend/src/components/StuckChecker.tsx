@@ -4,16 +4,15 @@ import { usePublicClient, useReadContracts } from "wagmi";
 import { useQuery } from "@tanstack/react-query";
 import { clankerFactoryAbi, dividendAbi, tokenAbi } from "../extAbis";
 import { CLANKER_V5, VAULT } from "../contracts";
-import { addressUrl, appChain } from "../chain";
+import { addressUrl, appChain, WETH, chainName, isRobinhood } from "../chain";
 import { useCopy } from "../lib/copy";
 import { compactTokens, shortAddress } from "../lib/format";
 import { Avatar } from "./Avatar";
 
-const WETH = "0x4200000000000000000000000000000000000006";
 /** Manually added addresses, and contracts taken from the top-holders list. */
 const MAX_MANUAL = 8;
 const MAX_FOUND = 20;
-const BLOCKSCOUT = "https://base.blockscout.com/api/v2";
+const BLOCKSCOUT = isRobinhood ? "https://robinhoodchain.blockscout.com/api/v2" : "https://base.blockscout.com/api/v2";
 
 type Status = "stuck" | "claimable" | "collects" | "vault" | "excluded" | "redirected" | "idle";
 const STATUS: Record<Status, { label: string; text: string }> = {
@@ -313,7 +312,7 @@ function Results({ token, manual }: { token: Address; manual: Address[] }) {
   if (coin?.[0]?.status !== "success")
     return (
       <div className="empty">
-        <h3>Couldn't reach Base</h3>
+        <h3>Couldn't reach {chainName}</h3>
         <p>The check couldn't read Clanker's contracts just now. Check your connection and try again.</p>
       </div>
     );
