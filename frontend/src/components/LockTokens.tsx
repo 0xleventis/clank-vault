@@ -3,7 +3,7 @@ import { formatUnits, isAddress, parseUnits, zeroAddress, type Address } from "v
 import { useAccount, useReadContracts, useWriteContract } from "wagmi";
 import { vaultAbi } from "../abis";
 import { clankerFactoryAbi, dividendAbi, tokenAbi } from "../extAbis";
-import { CLANKER_V5, VAULT } from "../contracts";
+import { BANKR_VAULT, CLANKER_V5, VAULT } from "../contracts";
 import { appChain, WETH } from "../chain";
 import { compactTokens } from "../lib/format";
 import { dateText, lockIdsFromReceipt, vaultHref } from "../lib/locks";
@@ -140,6 +140,11 @@ export function LockTokens() {
       <div className="page-h">
         <h1>Lock a coin</h1>
         <p>Any Clanker v5 coin, 1 day and up. It starts earning its share of the vault's dividends right away.</p>
+        {BANKR_VAULT && (
+          <p className="hint" style={{ margin: 0 }}>
+            Got a Bankr coin (bankrbot or Bankr Hook)? <a href={`#/bankr${token ? `?token=${token}` : ""}`}>Lock it on the Bankr page →</a>
+          </p>
+        )}
       </div>
 
       <div className="two-col">

@@ -2436,3 +2436,26 @@ details.adv > div {
   outline: 3px solid var(--blue);
   outline-offset: 3px;
 }
+
+/* Room for the chain picker and the Bankr link in the top bar. */
+.nav-main a {
+  white-space: nowrap;
+}
+@media (max-width: 1360px) {
+  .nav-main {
+    gap: 16px;
+  }
+  .nav-main a {
+    font-size: 14px;
+  }
+}
+@media (max-width: 440px) {
+  .brand-name {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  .vrow .vrow-rewards {
+    grid-column: 2 / -1;
+  }
+}

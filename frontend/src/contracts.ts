@@ -91,3 +91,38 @@ export const LOANS: Address | undefined = loansOverride ? getAddress(loansOverri
 /** Matches ClankVaultLoans: 1 ETH per loan until 90 days after deploy (read capEndsAt per chain), 1–365 day terms. */
 export const LOAN_CAP_WEI = 10n ** 18n;
 export const LOAN_DAYS = { min: 1, max: 365 } as const;
+
+/**
+ * Bankr Vault (Base only): locks Bankr coins. Bankr Hook coins keep earning their holder rewards (ETH, BNKR, the
+ * coin); bankrbot's Doppler coins lock without rewards. Its market and loans are copies of ours pointed at it, with
+ * the same ABI for every call the site makes. VITE_BANKR_VAULT / _MARKET / _LOANS override.
+ */
+const BANKR_BY_CHAIN: Record<number, { vault: Address; market: Address; loans: Address } | undefined> = {
+  [base.id]: {
+    vault: "0x0a4cBc23C63190279Aa8f1D1C9DE89AEaCfbD807",
+    market: "0xDe13fF5eD1fc174a7e0fB7cC619fe81A6B5a3feA",
+    loans: "0x3aF326DA0b6189d2c0dF991715a6338fb05D99F5",
+  },
+};
+const bankr = BANKR_BY_CHAIN[appChain.id];
+const pick = (k: string, d: Address | undefined) => (env(k) ? getAddress(env(k)!) : d);
+export const BANKR_VAULT: Address | undefined = pick("VITE_BANKR_VAULT", bankr?.vault);
+export const BANKR_MARKET: Address | undefined = pick("VITE_BANKR_MARKET", bankr?.market);
+export const BANKR_LOANS: Address | undefined = pick("VITE_BANKR_LOANS", bankr?.loans);
+/** BNKR on Base (the holder rewards' third leg). */
+export const BNKR: Address = getAddress("0x22af33fe49fd1fa80c7149773dde5890d3c76f3b");
+
+/** A vault with the market and loans contracts that take its locks. */
+export type VaultSet = { key: "clank" | "bankr"; vault: Address; market?: Address; loans?: Address; source: string };
+export const VAULT_SETS: readonly VaultSet[] = [
+  ...(VAULT ? [{ key: "clank" as const, vault: VAULT, market: MARKET, loans: LOANS, source: "Clank Vault" }] : []),
+  ...(BANKR_VAULT
+    ? [{ key: "bankr" as const, vault: BANKR_VAULT, market: BANKR_MARKET, loans: BANKR_LOANS, source: "Bankr Vault" }]
+    : []),
+];
+export const CLANK_SET = VAULT_SETS.find((s) => s.key === "clank");
+export const BANKR_SET = VAULT_SETS.find((s) => s.key === "bankr");
+const same = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+export const setOfVault = (a: string) => VAULT_SETS.find((s) => same(s.vault, a));
+export const ANY_MARKET = VAULT_SETS.some((s) => s.market);
+export const ANY_LOANS = VAULT_SETS.some((s) => s.loans);

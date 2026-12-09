@@ -1,16 +1,21 @@
 import { useMemo } from "react";
 import type { Address } from "viem";
-import { useReadContract, useReadContracts } from "wagmi";
+import { useReadContracts } from "wagmi";
 import { loansAbi } from "../abis";
-import { LOANS } from "../contracts";
+import { VAULT_SETS } from "../contracts";
 import { appChain } from "../chain";
 import { usePositions, type Position } from "./market";
+
+/** Every deployed loans contract (Clank Vault's, then Bankr Vault's). */
+const LOANS_ALL: Address[] = VAULT_SETS.flatMap((s) => (s.loans ? [s.loans] : []));
 
 /** Matches ClankVaultLoans.Status. */
 export const LOAN_STATUS = { None: 0, Open: 1, Active: 2, Repaid: 3, Defaulted: 4, Cancelled: 5 } as const;
 
 export type LoanView = {
   id: bigint;
+  /** The loans contract this loan lives on. */
+  loans: Address;
   borrower: Address;
   lender: Address;
   principal: bigint;
@@ -41,21 +46,24 @@ type RawLoan = {
 
 /** Every open (requested) and active (funded) loan, with its collateral resolved; refreshed every 20 s. */
 export function useLiveLoans() {
-  const { data: ids, isLoading: idsLoading } = useReadContract({
-    address: LOANS,
-    abi: loansAbi,
-    functionName: "liveLoans",
-    args: [0n, 300n],
-    chainId: appChain.id,
-    query: { enabled: !!LOANS, refetchInterval: 20_000 },
+  const { data: idLists, isLoading: idsLoading } = useReadContracts({
+    allowFailure: true,
+    contracts: LOANS_ALL.map(
+      (c) => ({ address: c, abi: loansAbi, functionName: "liveLoans", args: [0n, 300n], chainId: appChain.id }) as const,
+    ),
+    query: { enabled: LOANS_ALL.length > 0, refetchInterval: 20_000 },
   });
-  const list = ids ?? [];
+  const list = useMemo(
+    () =>
+      LOANS_ALL.flatMap((loans, i) => ((idLists?.[i]?.result as readonly bigint[] | undefined) ?? []).map((id) => ({ loans, id }))),
+    [idLists],
+  );
   const { data: rawData, isLoading } = useReadContracts({
     allowFailure: false,
     contracts: list.map(
-      (id) => ({ address: LOANS!, abi: loansAbi, functionName: "getLoan", args: [id], chainId: appChain.id }) as const,
+      (r) => ({ address: r.loans, abi: loansAbi, functionName: "getLoan", args: [r.id], chainId: appChain.id }) as const,
     ),
-    query: { enabled: !!LOANS && list.length > 0, refetchInterval: 20_000 },
+    query: { enabled: list.length > 0, refetchInterval: 20_000 },
   });
   const raw = rawData as RawLoan[] | undefined;
   const positions = usePositions(raw);
@@ -65,7 +73,8 @@ export function useLiveLoans() {
       (raw ?? []).map((r, i) => {
         const status = Number(r.status);
         return {
-          id: list[i],
+          id: list[i].id,
+          loans: list[i].loans,
           borrower: r.borrower,
           lender: r.lender,
           principal: r.principal,
@@ -81,7 +90,7 @@ export function useLiveLoans() {
       }),
     [raw, list, positions],
   );
-  return { loans, isLoading: !!LOANS && (idsLoading || (isLoading && list.length > 0)) };
+  return { loans, isLoading: LOANS_ALL.length > 0 && (idsLoading || (isLoading && list.length > 0)) };
 }
 
 /** Interest as a percent of principal, and annualised (simple). */

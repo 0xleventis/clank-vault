@@ -3,7 +3,7 @@ import { formatEther, parseEther, type Address } from "viem";
 import { useAccount, useReadContract, useReadContracts, useWriteContract } from "wagmi";
 import { marketAbi, vaultAbi } from "../abis";
 import { sablierAbi, tokenAbi } from "../extAbis";
-import { LOANS, MARKET, SABLIER, SABLIER_VERSIONS, VAULT } from "../contracts";
+import { CLANK_SET, LOANS, MARKET, SABLIER, SABLIER_VERSIONS, type VaultSet } from "../contracts";
 import { appChain, chainName } from "../chain";
 import { compactUnits, eth } from "../lib/format";
 import { discountPct, usePrices, worthWei } from "../lib/prices";
@@ -60,21 +60,32 @@ function PricePicker({ worth, value, onChange }: { worth: bigint | undefined; va
   );
 }
 
-/** Sell panel on a vault page, for the lock's owner. Two transactions: move the lock to your box, then list it. */
-export function SellLockPanel({ lock }: { lock: LockView }) {
+/**
+ * Sell panel for a lock's owner (Clank Vault by default, or the Bankr set). Two transactions: move the lock to your
+ * box, then list it.
+ */
+export function SellLockPanel({
+  lock,
+  set = CLANK_SET,
+}: {
+  lock: Pick<LockView, "id" | "token" | "amount" | "released" | "owner"> & { decimals?: number };
+  set?: VaultSet;
+}) {
   const { address } = useAccount();
   const { writeContractAsync } = useWriteContract();
   const tx = useTx();
   const [value, setValue] = useState("");
+  const mk = set?.market;
+  const vt = set?.vault;
   const { data: prices } = usePrices([lock.token]);
-  const worth = worthWei(prices, lock.token, lock.amount - lock.released, 18);
+  const worth = worthWei(prices, lock.token, lock.amount - lock.released, lock.decimals ?? 18);
   const { data: box } = useReadContract({
-    address: MARKET,
+    address: mk,
     abi: marketAbi,
     functionName: "boxOf",
     args: address ? [address] : undefined,
     chainId: appChain.id,
-    query: { enabled: !!MARKET && !!address },
+    query: { enabled: !!mk && !!address },
   });
   let price: bigint | undefined;
   try {
@@ -83,23 +94,24 @@ export function SellLockPanel({ lock }: { lock: LockView }) {
     price = undefined;
   }
 
-  if (!MARKET) return null;
+  if (!mk || !vt) return null;
   const inBox = !!box && lock.owner.toLowerCase() === box.toLowerCase();
 
   const list = async () => {
     if (!inBox) {
+      // transferLock has the same signature on both vaults.
       const moved = await tx.run(() =>
-        writeContractAsync({ address: VAULT!, abi: vaultAbi, functionName: "transferLock", args: [lock.id, box!], chainId: appChain.id }),
+        writeContractAsync({ address: vt, abi: vaultAbi, functionName: "transferLock", args: [lock.id, box!], chainId: appChain.id }),
       );
       if (!moved) return;
     }
     await tx.run(
       () =>
         writeContractAsync({
-          address: MARKET!,
+          address: mk,
           abi: marketAbi,
           functionName: "list",
-          args: [VAULT!, lock.id, price!],
+          args: [vt, lock.id, price!],
           chainId: appChain.id,
         }),
       () => {
@@ -110,7 +122,7 @@ export function SellLockPanel({ lock }: { lock: LockView }) {
 
   const rescue = () =>
     tx.run(() =>
-      writeContractAsync({ address: MARKET!, abi: marketAbi, functionName: "rescueFromBox", args: [lock.id], chainId: appChain.id }),
+      writeContractAsync({ address: mk, abi: marketAbi, functionName: "rescueFromBox", args: [lock.id], chainId: appChain.id }),
     );
 
   return (
@@ -118,8 +130,8 @@ export function SellLockPanel({ lock }: { lock: LockView }) {
       <div>
         <h2 style={{ margin: 0, fontSize: 20 }}>Sell this lock</h2>
         <p className="hint" style={{ margin: "4px 0 0" }}>
-          The buyer gets the lock as it is: same tokens, same unlock date, and its future ETH dividends. Dividends
-          earned until it sells are paid to you. You can change the price or cancel any time before it sells.
+          The buyer gets the lock as it is: same tokens, same unlock date, and its future{" "}
+          {set?.key === "bankr" ? "holder rewards" : "ETH dividends"}. Everything it earned until it sells is paid to you. You can change the price or cancel any time before it sells.
         </p>
       </div>
       <PricePicker worth={worth} value={value} onChange={setValue} />

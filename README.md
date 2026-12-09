@@ -99,3 +99,24 @@ Clanker v5 factory `0xcA111dcdd2cE924c3378d6514fDCbC46217bcA16`. Robinhood Chain
 Same fees and treasury as Base; the loan cap lifts on 2027-03-04. All four are verified on Sourcify (exact match).
 
 The site switches chains from the header (`?chain=robinhood`). Fork tests: `FORK_RPC_URL=https://rpc.mainnet.chain.robinhood.com forge test --mc ForkTest`.
+
+## Bankr Vault (Base)
+
+`BankrVault` locks Bankr coins. Coins launched on the **Bankr Hook** pay their holders on three legs (the coin, the
+pool's quote — WETH for most — and BNKR); the vault is the holder, claims its own rewards from the coin's
+distributor and splits each asset pro rata over the locked supply (WETH paid out as ETH). **bankrbot** coins (Doppler,
+Airlock integrator = Bankr) lock too, but pay holders nothing. Ownerless, no fee.
+
+- Coin check: Bankr Hook = registered in Bankr's holder-rewards deployer (`0x91DD…F245`); bankrbot = Doppler
+  Airlock (`0x660e…8D12`) integrator `0xF606…163e`. Anything else reverts `NotBankrCoin`.
+- At deploy the vault calls `setClaimRestricted(true)` on Bankr's fee ledger, so only it can claim its rewards and
+  every arrival is attributed to the right coin. Credits are measured from what arrives, per asset.
+- `claim` pays the primary asset (the quote); `claimAll` / `claimMany` pay every asset. `syncPastBnkr` collects BNKR
+  from a closed BNKR epoch.
+- `BankrVaultMarket` / `BankrVaultLoans` are `ClankVaultMarket` / `ClankVaultLoans` pointed at it: same fees (10% of
+  sales / interest), cap and flows; sales and loans pay every reward asset to the seller / borrower, and loans repay
+  themselves from ETH rewards. They take Bankr Vault locks only.
+
+Deploy: `TREASURY=0x… forge script script/DeployBankr.s.sol --rpc-url base --account <keystore> --broadcast`.
+Tests: `forge test --mc BankrVaultTest` (mocks) and `BASE_RPC_URL=https://mainnet.base.org forge test --mc BankrVaultForkTest`
+(live Bankr Hook coins with an open reward stream, and a bankrbot coin).

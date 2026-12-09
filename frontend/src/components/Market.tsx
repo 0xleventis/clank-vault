@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { parseEther } from "viem";
 import { useAccount, useWriteContract } from "wagmi";
 import { marketAbi } from "../abis";
-import { MARKET } from "../contracts";
+import { ANY_MARKET, BANKR_VAULT } from "../contracts";
 import { appChain } from "../chain";
 import { compactUnits, eth, shortAddress } from "../lib/format";
 import { discountPct, thinLiquidity, usdText, usePrices, worthWei, type Prices } from "../lib/prices";
@@ -66,6 +66,11 @@ export function Market({ tab = "sale" }: { tab?: "sale" | "loans" }) {
           <a className="btn btn-primary" href="#/vault">
             Sell or borrow against a vault lock
           </a>
+          {BANKR_VAULT && (
+            <a className="btn" href="#/bankr">
+              Sell or borrow against a Bankr lock
+            </a>
+          )}
           <a className="btn" href="#/market/sell">
             Use a Sablier stream
           </a>
@@ -83,7 +88,7 @@ export function Market({ tab = "sale" }: { tab?: "sale" | "loans" }) {
 
       {tab === "loans" ? (
         <LoansBoard />
-      ) : !MARKET ? (
+      ) : !ANY_MARKET ? (
         <div className="empty">
           <h3>Opening soon</h3>
           <p>The market contract isn't deployed yet. Listings will appear here once it is.</p>
@@ -110,7 +115,7 @@ export function Market({ tab = "sale" }: { tab?: "sale" | "loans" }) {
             <div className="filters" role="group" aria-label="Filter by source">
               {(["all", "vault", "sablier"] as Source[]).map((s) => (
                 <button key={s} type="button" className={source === s ? "on" : ""} aria-pressed={source === s} onClick={() => setSource(s)}>
-                  {s === "all" ? "All" : s === "vault" ? "Clank Vault" : "Sablier"}
+                  {s === "all" ? "All" : s === "vault" ? "Vault locks" : "Sablier"}
                 </button>
               ))}
             </div>
@@ -163,7 +168,7 @@ export function ListingCard({
   const buy = () =>
     tx.run(() =>
       writeContractAsync({
-        address: MARKET!,
+        address: l.market,
         abi: marketAbi,
         functionName: "buy",
         args: [l.id],
@@ -253,11 +258,11 @@ export function MyListingRow({ l, worth }: { l: ListingView; worth: bigint | und
   const setNewPrice = () =>
     tx.run(
       () =>
-        writeContractAsync({ address: MARKET!, abi: marketAbi, functionName: "setPrice", args: [l.id, next!], chainId: appChain.id }),
+        writeContractAsync({ address: l.market, abi: marketAbi, functionName: "setPrice", args: [l.id, next!], chainId: appChain.id }),
       () => setPrice(""),
     );
   const cancel = () =>
-    tx.run(() => writeContractAsync({ address: MARKET!, abi: marketAbi, functionName: "cancel", args: [l.id], chainId: appChain.id }));
+    tx.run(() => writeContractAsync({ address: l.market, abi: marketAbi, functionName: "cancel", args: [l.id], chainId: appChain.id }));
 
   return (
     <div className="mk-row">

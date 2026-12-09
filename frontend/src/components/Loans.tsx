@@ -3,7 +3,7 @@ import { formatEther, parseEther, type Address } from "viem";
 import { useAccount, useReadContract, useWriteContract } from "wagmi";
 import { loansAbi, vaultAbi } from "../abis";
 import { sablierAbi } from "../extAbis";
-import { LOANS, LOAN_CAP_WEI, LOAN_DAYS, VAULT } from "../contracts";
+import { ANY_LOANS, LOANS, LOAN_CAP_WEI, LOAN_DAYS } from "../contracts";
 import { addressUrl, appChain } from "../chain";
 import { compactUnits, eth, shortAddress } from "../lib/format";
 import { discountPct, thinLiquidity, usdText, usePrices, worthWei, type Prices } from "../lib/prices";
@@ -24,7 +24,7 @@ export function LoansBoard() {
   const mine = loans.filter((l) => l.position && (l.borrower.toLowerCase() === me || l.lender.toLowerCase() === me));
   const open = loans.filter((l) => l.position && l.status === LOAN_STATUS.Open);
 
-  if (!LOANS)
+  if (!ANY_LOANS)
     return (
       <div className="empty">
         <h3>Loans open soon</h3>
@@ -115,7 +115,7 @@ export function LoanCard({ loan, prices }: { loan: LoanView; prices?: Prices }) 
   const fund = () =>
     tx.run(() =>
       writeContractAsync({
-        address: LOANS!,
+        address: loan.loans,
         abi: loansAbi,
         functionName: "fund",
         args: [loan.id],
@@ -179,11 +179,11 @@ export function MyLoanRow({ loan }: { loan: LoanView }) {
     pay = undefined;
   }
   const call = (functionName: "cancel" | "collect" | "claimDefault") =>
-    tx.run(() => writeContractAsync({ address: LOANS!, abi: loansAbi, functionName, args: [loan.id], chainId: appChain.id }));
+    tx.run(() => writeContractAsync({ address: loan.loans, abi: loansAbi, functionName, args: [loan.id], chainId: appChain.id }));
   const repay = () =>
     tx.run(
       () =>
-        writeContractAsync({ address: LOANS!, abi: loansAbi, functionName: "repay", args: [loan.id], value: pay!, chainId: appChain.id }),
+        writeContractAsync({ address: loan.loans, abi: loansAbi, functionName: "repay", args: [loan.id], value: pay!, chainId: appChain.id }),
       () => setAmount(""),
     );
 
@@ -208,8 +208,8 @@ export function MyLoanRow({ loan }: { loan: LoanView }) {
           </button>
         )}
         {loan.status === LOAN_STATUS.Active && p.earnsEth && (
-          <button className="btn btn-sm" disabled={tx.busy} onClick={() => call("collect")} title="Claim the lock's ETH dividends into the debt">
-            Collect dividends
+          <button className="btn btn-sm" disabled={tx.busy} onClick={() => call("collect")} title="Claim the lock's ETH rewards into the debt">
+            Collect rewards
           </button>
         )}
         {loan.status === LOAN_STATUS.Active && borrower && !due && (
@@ -249,6 +249,10 @@ export function BorrowPanel(props: {
   collection: Address;
   assetId: bigint;
   worth: bigint | undefined;
+  /** Loans contract to use (default: Clank Vault's). For a vault lock, `collection` is that loans contract's vault. */
+  loans?: Address;
+  /** Vault lock whose rewards repay the loan (coin paying ETH). */
+  earnsEth?: boolean;
   /** Vault lock: current owner (to know whether it's already in the box). Sablier: whether approved. */
   owner?: Address;
   approved?: boolean;
@@ -260,23 +264,24 @@ export function BorrowPanel(props: {
   const [borrow, setBorrow] = useState("");
   const [interest, setInterest] = useState("5");
   const [dur, setDur] = useState(30);
+  const ln = props.loans ?? LOANS;
   const { data: box } = useReadContract({
-    address: LOANS,
+    address: ln,
     abi: loansAbi,
     functionName: "boxOf",
     args: address ? [address] : undefined,
     chainId: appChain.id,
-    query: { enabled: !!LOANS && !!address && props.kind === "vault" },
+    query: { enabled: !!ln && !!address && props.kind === "vault" },
   });
   const { data: capEndsAt } = useReadContract({
-    address: LOANS,
+    address: ln,
     abi: loansAbi,
     functionName: "capEndsAt",
     chainId: appChain.id,
-    query: { enabled: !!LOANS, staleTime: 3_600_000 },
+    query: { enabled: !!ln, staleTime: 3_600_000 },
   });
 
-  if (!LOANS) return null;
+  if (!ln) return null;
 
   let principal: bigint | undefined;
   try {
@@ -296,13 +301,13 @@ export function BorrowPanel(props: {
   const submit = async () => {
     if (props.kind === "vault" && !inBox) {
       const ok = await tx.run(() =>
-        writeContractAsync({ address: VAULT!, abi: vaultAbi, functionName: "transferLock", args: [props.assetId, box!], chainId: appChain.id }),
+        writeContractAsync({ address: props.collection, abi: vaultAbi, functionName: "transferLock", args: [props.assetId, box!], chainId: appChain.id }),
       );
       if (!ok) return;
     }
     if (props.kind === "sablier" && !props.approved) {
       const ok = await tx.run(() =>
-        writeContractAsync({ address: props.collection, abi: sablierAbi, functionName: "approve", args: [LOANS!, props.assetId], chainId: appChain.id }),
+        writeContractAsync({ address: props.collection, abi: sablierAbi, functionName: "approve", args: [ln, props.assetId], chainId: appChain.id }),
       );
       if (!ok) return;
       props.onApproved?.();
@@ -310,7 +315,7 @@ export function BorrowPanel(props: {
     await tx.run(
       () =>
         writeContractAsync({
-          address: LOANS!,
+          address: ln,
           abi: loansAbi,
           functionName: "request",
           args: [props.collection, props.assetId, principal!, repayment!, BigInt(dur * 86_400)],
@@ -323,7 +328,7 @@ export function BorrowPanel(props: {
   };
   const rescue = () =>
     tx.run(() =>
-      writeContractAsync({ address: LOANS!, abi: loansAbi, functionName: "rescueFromBox", args: [props.assetId], chainId: appChain.id }),
+      writeContractAsync({ address: ln, abi: loansAbi, functionName: "rescueFromBox", args: [props.assetId], chainId: appChain.id }),
     );
 
   const quick = (pctOfWorth: number) => {
@@ -340,7 +345,7 @@ export function BorrowPanel(props: {
         <p className="hint" style={{ margin: "4px 0 0" }}>
           Your position is held as collateral and you get the ETH as soon as a lender funds the request. Repay before
           the deadline to get it back; if you don't, the lender keeps it.
-          {props.kind === "vault" && " For coins that pay ETH dividends, the dividends pay the loan down automatically."}
+          {props.kind === "vault" && props.earnsEth !== false && " For coins that pay ETH rewards, the rewards pay the loan down automatically."}
         </p>
       </div>
 

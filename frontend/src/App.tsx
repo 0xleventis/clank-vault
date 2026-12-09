@@ -13,6 +13,8 @@ import { StuckChecker } from "./components/StuckChecker";
 import { Market } from "./components/Market";
 import { SellStream } from "./components/Sell";
 import { ChainSwitch } from "./components/ChainSwitch";
+import { BankrLockPage, BankrPage } from "./components/Bankr";
+import { BANKR_VAULT } from "./contracts";
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -70,6 +72,7 @@ const NAV = [
       </>,
     ),
   },
+  ...(BANKR_VAULT ? [{ href: "#/bankr", key: "bankr", label: "Bankr", tab: false, icon: null }] : []),
   {
     href: "#/vault",
     key: "vault",
@@ -113,6 +116,8 @@ export function App() {
   else if (section === "how") page = <How />;
   else if (section === "v") page = <VaultPage rawId={param} />;
   else if (section === "stuck") page = <StuckChecker />;
+  else if (section === "bankr") page = <BankrPage />;
+  else if (section === "b") page = <BankrLockPage rawId={param} />;
   else if (section === "market") page = param === "sell" ? <SellStream /> : <Market tab={param === "loans" ? "loans" : "sale"} />;
   else page = <Home />;
 
@@ -123,7 +128,7 @@ export function App() {
         <div className="wrap">
           <a className="brand" href="#/">
             <img src="/favicon.svg?v=2" alt="" width={34} height={34} />
-            clank vault
+            <span className="brand-name">clank vault</span>
           </a>
           <nav className="nav-main" aria-label="Pages">
             {NAV.map((n) => (
